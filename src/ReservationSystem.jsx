@@ -2016,10 +2016,16 @@ export default function ReservationSystem({ go, user, stations, T, getToken, SUP
         const count = await ReservationLimitService.monthlyCount(user.id, ctx);
         if (count >= FREE_TIER_RESERVATION_LIMIT) { setStep("limit"); onPendingConsumed?.(); return; }
       }
-      const stationChargers = await StationService.loadChargers(pendingReservation.station.id, ctx);
+            // Look the station up in the database by name, so a station from the route
+      // planner (with its own id) still resolves to the real database station.
+      const lookup = await sbGet(SUPABASE_URL, SUPABASE_ANON, getToken, `stations?name=eq.${encodeURIComponent(pendingReservation.station.name)}&select=id&limit=1`);
+      const resolvedStation = (Array.isArray(lookup) && lookup[0])
+        ? { ...pendingReservation.station, id: lookup[0].id }
+        : pendingReservation.station;
+      const stationChargers = await StationService.loadChargers(resolvedStation.id, ctx);
       const available = stationChargers.find(c => StationService.chargerStatus(c) === "Available");
       const chosenCharger = available || stationChargers[0] || { id: "auto", price_per_kwh: DEFAULT_PRICE_PER_KWH, power_kw: DEFAULT_CHARGER_KW };
-      setStation(pendingReservation.station);
+      setStation(resolvedStation);
       setCharger(chosenCharger);
       setReservePrefill({
         vehicle: pendingReservation.vehicle || null,
