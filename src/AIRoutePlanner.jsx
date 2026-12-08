@@ -62,6 +62,45 @@ const projectOntoRoute = (routeCoords, cumulative, point) => {
 };
 
 // ── GOOGLE MAPS SERVICE (OSRM + Nominatim backend) ────────────
+// ── LOCATION SMOOTHING ───────────────────────────────────────
+// A phone's location reading comes with an accuracy circle, in metres, and the
+// circle changes from one reading to the next. If the position is redrawn for
+// every reading, the dot and the distance jump even when the driver has not
+// moved. This filter:
+//   1. ignores a poor reading when we already have a better one,
+//   2. averages the last few good readings (more accurate ones count for more),
+//   3. only moves the shown position when it has really moved.
+const GEO_MAX_ACCURACY_M = 100;
+const GEO_SMOOTH_COUNT = 4;
+const GEO_MIN_MOVE_M = 30;
+
+const createLocationFilter = () => {
+  let recent = [];
+  let shown = null;
+  return (raw) => {
+    const acc = raw.acc != null && raw.acc > 0 ? raw.acc : 50;
+    if (shown && acc > GEO_MAX_ACCURACY_M) return shown;
+    recent = [...recent.slice(-(GEO_SMOOTH_COUNT - 1)), { lat: raw.lat, lng: raw.lng, acc }];
+    let wSum = 0, lat = 0, lng = 0;
+    for (const r of recent) {
+      const w = 1 / (Math.max(r.acc, 5) ** 2);
+      wSum += w; lat += r.lat * w; lng += r.lng * w;
+    }
+    const avg = { lat: lat / wSum, lng: lng / wSum, acc };
+    const movedM = shown ? haversine(shown.lat, shown.lng, avg.lat, avg.lng) * 1000 : Infinity;
+    if (movedM >= Math.max(GEO_MIN_MOVE_M, Math.min(acc, 60))) shown = avg;
+    return shown;
+  };
+};
+
+// Rounded so the number does not flicker over tiny changes.
+const fmtDistance = (km) => {
+  if (km == null) return "—";
+  if (km < 0.02) return "At the station";
+  if (km < 1) return `${Math.round(km * 100) * 10} m`;
+  return `${km.toFixed(1)} km`;
+};
+
 const GoogleMapsService = {
   async geocodeSearch(query) {
     if (!query || query.trim().length < 3) return [];
@@ -93,17 +132,18 @@ const GoogleMapsService = {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) { reject(new Error("Geolocation not supported")); return; }
       navigator.geolocation.getCurrentPosition(
-        pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }),
         err => reject(err),
         { enableHighAccuracy: true, timeout: 10000 }
       );
     });
   },
 
-  watchPosition(onUpdate, onError) {
+    watchPosition(onUpdate, onError) {
     if (!navigator.geolocation) return null;
+    const smooth = createLocationFilter();
     return navigator.geolocation.watchPosition(
-      pos => onUpdate({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      pos => onUpdate(smooth({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy })),
       err => onError?.(err),
       { enableHighAccuracy: true, maximumAge: 5000 }
     );
@@ -1907,7 +1947,7 @@ function TripPlannerFlow({ go, onBack, user, stations, T, getToken, SUPABASE_URL
               <div style={{ fontSize:11,color:T.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:0.5,marginBottom:6 }}>Next Charging Stop</div>
               <div style={{ fontWeight:800,fontSize:17,color:T.text,marginBottom:4 }}>{nextStop.name}</div>
               <div style={{ fontSize:12,color:T.muted,marginBottom:14 }}>
-                {distToNextStop!=null ? `${distToNextStop.toFixed(1)} km away` : "Calculating distance…"}
+                {distToNextStop!=null ? `${fmtDistance(distToNextStop)} away` : "Calculating distance…"}
               </div>
               {arrivedAtStop ? (
                 <button onClick={()=>setStep("arrived")} className="tap"
