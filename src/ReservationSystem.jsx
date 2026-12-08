@@ -58,16 +58,64 @@ const fmtCountdown = (ms) => {
 };
 
 // ── GEOLOCATION SERVICE ─────────────────────────────────────────
+// ── LOCATION SMOOTHING ───────────────────────────────────────
+// A phone's location reading comes with an accuracy circle, in metres, and the
+// circle changes from one reading to the next. If the distance is redrawn for
+// every reading, the number jumps even when the driver has not moved. This filter:
+//   1. ignores a poor reading when we already have a better one,
+//   2. averages the last few good readings (more accurate ones count for more),
+//   3. only moves the shown position when it has really moved.
+const GEO_MAX_ACCURACY_M = 100; // readings worse than this are ignored once we have a position
+const GEO_SMOOTH_COUNT = 4;     // how many recent readings are averaged
+const GEO_MIN_MOVE_M = 30;      // smaller changes are treated as noise
+
+const createLocationFilter = () => {
+  let recent = [];
+  let shown = null;
+  return (raw) => {
+    const acc = raw.acc != null && raw.acc > 0 ? raw.acc : 50;
+    if (shown && acc > GEO_MAX_ACCURACY_M) return shown;
+    recent = [...recent.slice(-(GEO_SMOOTH_COUNT - 1)), { lat: raw.lat, lng: raw.lng, acc }];
+    let wSum = 0, lat = 0, lng = 0;
+    for (const r of recent) {
+      const w = 1 / (Math.max(r.acc, 5) ** 2);
+      wSum += w; lat += r.lat * w; lng += r.lng * w;
+    }
+    const avg = { lat: lat / wSum, lng: lng / wSum, acc };
+    const movedM = shown ? haversine(shown.lat, shown.lng, avg.lat, avg.lng) * 1000 : Infinity;
+    if (movedM >= Math.max(GEO_MIN_MOVE_M, Math.min(acc, 60))) shown = avg;
+    return shown;
+  };
+};
+
+// Rounded so the number does not flicker over tiny changes.
+const fmtDistance = (km) => {
+  if (km == null) return "—";
+  if (km < 0.02) return "At the station";
+  if (km < 1) return `${Math.round(km * 100) * 10} m`;
+  return `${km.toFixed(1)} km`;
+};
+
 const GeoService = {
   getCurrentPosition() {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) { reject(new Error("Geolocation not supported")); return; }
       navigator.geolocation.getCurrentPosition(
-        pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }),
         err => reject(err), { enableHighAccuracy:true, timeout:10000 }
       );
     });
   },
+  watchPosition(onUpdate) {
+    if (!navigator.geolocation) return null;
+    const smooth = createLocationFilter();
+    return navigator.geolocation.watchPosition(
+      pos => onUpdate(smooth({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy })),
+      ()=>{}, { enableHighAccuracy:true, maximumAge:5000 }
+    );
+  },
+  clearWatch(id) { if (id!=null) navigator.geolocation.clearWatch(id); },
+};
   watchPosition(onUpdate) {
     if (!navigator.geolocation) return null;
     return navigator.geolocation.watchPosition(
@@ -781,26 +829,35 @@ function ActiveBookingDashboard({ T, go, booking, station, user, ctx, stations, 
 
   useEffect(()=>{ const t=setInterval(()=>setNow(Date.now()), 1000); return ()=>clearInterval(t); }, []);
 
-   const locateAttempt = () => {
+  const geoFilterRef = useRef(createLocationFilter());
+  const insideCountRef = useRef(0);
+  const [insideConfirmed, setInsideConfirmed] = useState(false);
+
+  // One shared path for every location reading: smooth it, then update the
+  // distance and the automatic check-in.
+  const applyPosition = (raw) => {
+    const p = geoFilterRef.current(raw);
+    setCurrentPos(p);
+    setLocStatus("ok");
+    if (station?.lat && station?.lng) {
+      const d = haversine(p.lat, p.lng, station.lat, station.lng);
+      setDistanceKm(d);
+      // Check in only after two good readings in a row inside the radius.
+      insideCountRef.current = d <= ARRIVAL_RADIUS_KM ? insideCountRef.current + 1 : 0;
+      setInsideConfirmed(insideCountRef.current >= 2);
+    }
+    return p;
+  };
+
+  const locateAttempt = () => {
     setLocStatus("locating");
-    // Try a quick high-accuracy fix first; if that fails or times out, fall back
-    // to a lower-accuracy fix (uses cell/wifi positioning) which resolves much
-    // faster indoors or with a weak GPS signal, instead of hanging forever.
+    // Quick high-accuracy fix first; if that fails, fall back to a lower-accuracy
+    // fix (cell/wifi) which resolves faster indoors.
     navigator.geolocation?.getCurrentPosition(
-      pos => {
-        const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setCurrentPos(p);
-        setLocStatus("ok");
-        if (station?.lat && station?.lng) setDistanceKm(haversine(p.lat, p.lng, station.lat, station.lng));
-      },
+      pos => applyPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }),
       () => {
         navigator.geolocation?.getCurrentPosition(
-          pos => {
-            const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            setCurrentPos(p);
-            setLocStatus("ok");
-            if (station?.lat && station?.lng) setDistanceKm(haversine(p.lat, p.lng, station.lat, station.lng));
-          },
+          pos => applyPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }),
           () => setLocStatus("error"),
           { enableHighAccuracy:false, timeout:8000, maximumAge:30000 }
         );
@@ -812,13 +869,14 @@ function ActiveBookingDashboard({ T, go, booking, station, user, ctx, stations, 
   useEffect(()=>{
     locateAttempt();
     if (station?.lat && station?.lng) {
-      watchRef.current = GeoService.watchPosition(pos=>{
-        setCurrentPos(pos);
-        setLocStatus("ok");
-        setDistanceKm(haversine(pos.lat, pos.lng, station.lat, station.lng));
-        gpsSamplesRef.current = [...gpsSamplesRef.current.slice(-4), { pos, t: Date.now() }];
-        setSpeedKmh(AIAssistantService.estimateSpeedKmh(gpsSamplesRef.current));
-      });
+      watchRef.current = navigator.geolocation?.watchPosition(
+        pos => {
+          const p = applyPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy });
+          gpsSamplesRef.current = [...gpsSamplesRef.current.slice(-4), { pos: p, t: Date.now() }];
+          setSpeedKmh(AIAssistantService.estimateSpeedKmh(gpsSamplesRef.current));
+        },
+        ()=>{}, { enableHighAccuracy:true, maximumAge:5000 }
+      );
     }
     return ()=>GeoService.clearWatch(watchRef.current);
   }, [station]);
@@ -909,7 +967,7 @@ function ActiveBookingDashboard({ T, go, booking, station, user, ctx, stations, 
     }
   }, [isExpired]);
 
-  const canGoInHere = distanceKm != null && distanceKm <= ARRIVAL_RADIUS_KM;
+    const canGoInHere = insideConfirmed;
 
   // GPS auto check-in — no QR, no manual "I'm here" tap. The moment the
   // driver enters the 100m radius, we confirm arrival automatically.
@@ -1113,7 +1171,7 @@ const ratedRangeKm = bookedVehicle?.estimated_range || FALLBACK_ESTIMATED_RANGE_
               { label:"Arrival Time", value:fmtTime(arrivalTime) },
               { label:"Est. Cost", value:`GH₵${booking.amount}` },
               { label:"Grace Period", value:`${booking.grace_period_min||GRACE_PERIOD_MIN} min` },
-              { label:"Distance", value: distanceKm!=null ? `${distanceKm.toFixed(2)} km` : locStatus==="error" ? "Unavailable" : (!station?.lat || !station?.lng) ? "Station location unknown" : "Locating…" },
+              { label:"Distance", value: distanceKm!=null ? fmtDistance(distanceKm) : locStatus==="error" ? "Unavailable" : (!station?.lat || !station?.lng) ? "Station location unknown" : "Locating…" },
             ].map(r=>(
               <div key={r.label} style={{ background:T.surfaceFaint,borderRadius:10,padding:"10px 12px" }}>
                 <div style={{ fontSize:9,color:T.muted,textTransform:"uppercase" }}>{r.label}</div>
