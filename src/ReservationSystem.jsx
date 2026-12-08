@@ -116,15 +116,7 @@ const GeoService = {
   },
   clearWatch(id) { if (id!=null) navigator.geolocation.clearWatch(id); },
 };
-  watchPosition(onUpdate) {
-    if (!navigator.geolocation) return null;
-    return navigator.geolocation.watchPosition(
-      pos => onUpdate({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      ()=>{}, { enableHighAccuracy:true, maximumAge:5000 }
-    );
-  },
-  clearWatch(id) { if (id!=null) navigator.geolocation.clearWatch(id); },
-};
+  
 
 // ── SUPABASE REST HELPERS ────────────────────────────────────────
 const sbGet = async (SUPABASE_URL, SUPABASE_ANON, getToken, path) => {
