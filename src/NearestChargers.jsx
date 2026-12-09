@@ -246,7 +246,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           </div>
         </div>
 
-        <div style={{ background: "#fff", borderRadius: "26px 26px 0 0", marginTop: -24, padding: "22px 18px 24px", minHeight: 300 }}>
+        <div style={{ position: "relative", zIndex: 1, background: "#fff", borderRadius: "26px 26px 0 0", marginTop: -24, padding: "26px 18px 24px", minHeight: 300 }}>
           <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 14 }}>Overview</div>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
             <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>📍</div>
@@ -320,7 +320,14 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
 
       <div style={{ background: "#fff", borderTop: "1px solid #e2e8f0", padding: "12px 18px calc(14px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, fontSize: 20 }}>{price ? fmtGHS(price) : "Price not listed"}{price && <span style={{ fontSize: 12, fontWeight: 500, color: "#64748b" }}> /kWh</span>}</div>
+          {price ? (
+            <div style={{ fontWeight: 800, fontSize: 20 }}>{fmtGHS(price)}<span style={{ fontSize: 12, fontWeight: 500, color: "#64748b" }}> /kWh</span></div>
+          ) : (
+            <div>
+              <div style={{ fontSize: 11, color: "#64748b" }}>Price per kWh</div>
+              <div style={{ fontWeight: 800, fontSize: 15, color: "#475569" }}>Not listed</div>
+            </div>
+          )}
         </div>
         <button onClick={() => onReserve && onReserve({ station: s, vehicle })}
           style={{ background: "#f1f5f9", color: INK, border: "none", borderRadius: 30, padding: "13px 18px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
