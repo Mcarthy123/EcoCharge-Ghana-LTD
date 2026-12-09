@@ -23,6 +23,7 @@
 // ============================================================
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
+import NearestChargers from "./NearestChargers.jsx";
 
 // ── SHARED CONSTANTS ─────────────────────────────────────────
 const CONSUMPTION_DEFAULTS = {
@@ -2016,7 +2017,7 @@ function TripPlannerFlow({ go, onBack, user, stations, T, getToken, SUPABASE_URL
 
 // ── TOP-LEVEL ENTRY — routes between Mode 2 (default) and Mode 1 ─────
 export default function AIRoutePlanner({ go: goApp, user, stations, T, getToken, SUPABASE_URL, SUPABASE_ANON, onReserve }) {
-  const [mode, setMode] = useState("planner"); // assistant | planner — planner (trip input) is now the default landing screen
+  const [mode, setMode] = useState("nearest"); // nearest | assistant | planner
   // Intercepts the "__assistant_mode" pseudo-screen used by the Driver
   // Assistant toggle button, so it switches modes locally instead of
   // trying to navigate the whole app to a screen that doesn't exist.
@@ -2033,10 +2034,19 @@ export default function AIRoutePlanner({ go: goApp, user, stations, T, getToken,
     });
   }, [user]);
 
+  if (mode === "nearest") {
+    return (
+      <NearestChargers
+        user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON}
+        onReserve={onReserve} onBack={()=>goApp("home")} onPlanTrip={()=>setMode("planner")}
+      />
+    );
+  }
+
   if (mode === "planner") {
     return (
       <TripPlannerFlow
-        go={go} onBack={()=>setMode("assistant")} user={user} stations={stations}
+        go={go} onBack={()=>setMode("nearest")} user={user} stations={stations}
         T={T} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON}
         vehicles={vehicles} initialVehicle={selectedVehicle} onReserve={onReserve}
       />
