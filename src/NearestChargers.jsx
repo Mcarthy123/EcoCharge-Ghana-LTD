@@ -26,7 +26,7 @@ const DEFAULT_CENTER = [7.95, -1.03]; // middle of Ghana, used until we know whe
 
 // Key-free OpenStreetMap tiles by default (same setting as the AI Route Planner).
 const MAP_TILE_URL = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const MAP_TILE_FILTER = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : "grayscale(0.9) contrast(0.9) brightness(1.07)";
+const MAP_TILE_FILTER = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : "grayscale(1) contrast(0.74) brightness(1.2)";
 
 const AMENITY_LABELS = {
   wifi: "Free Wi-Fi", cafe: "Café", shop: "Shop", restroom: "Restroom", security: "24/7 Security",
@@ -363,6 +363,8 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
   const [detail, setDetail] = useState(null);
   const [vehicle, setVehicle] = useState(null);
   const [mapReady, setMapReady] = useState(false);
+  const [placeName, setPlaceName] = useState("");
+  const placeFetched = useRef(false);
 
   const mapEl = useRef(null);
   const mapInst = useRef(null);
@@ -397,6 +399,22 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
     return () => navigator.geolocation.clearWatch(id);
   }, []);
   useEffect(() => { posRef.current = pos; }, [pos]);
+
+  // the "where am I" chip above the cards (looked up once, from OpenStreetMap)
+  useEffect(() => {
+    if (!pos || placeFetched.current) return;
+    placeFetched.current = true;
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&lat=${pos.lat}&lon=${pos.lng}`, { headers: { "Accept-Language": "en" } })
+      .then((r) => r.json())
+      .then((d) => {
+        const a = d?.address || {};
+        const area = a.suburb || a.neighbourhood || a.city_district || a.village || a.town;
+        const city = a.city || a.town || a.county || a.state;
+        const label = [area, city].filter((x, i, arr) => x && arr.indexOf(x) === i).join(", ");
+        if (label) setPlaceName(label);
+      })
+      .catch(() => {});
+  }, [!!pos]);
 
   // 2) stations, chargers, vehicle
   useEffect(() => {
@@ -595,8 +613,16 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
       )}
 
       {near.length > 0 && (
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: "calc(12px + env(safe-area-inset-bottom, 0px))", zIndex: 1000 }}>
+        {placeName && (
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
+            <div style={{ background: INK, color: "#fff", borderRadius: 22, padding: "9px 16px", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 8, maxWidth: "86%", boxShadow: "0 4px 14px rgba(0,0,0,0.3)" }}>
+              <span>📍</span><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{placeName}</span>
+            </div>
+          </div>
+        )}
         <div ref={carousel} onScroll={onCarouselScroll}
-          style={{ position: "absolute", left: 0, right: 0, bottom: "calc(12px + env(safe-area-inset-bottom, 0px))", zIndex: 1000, display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", padding: "0 10px", scrollbarWidth: "none" }}>
+          style={{ display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", padding: "0 10px", scrollbarWidth: "none" }}>
           {near.map((s) => {
             const rows = chargers[s.id] || [];
             const { price } = chargerSummary(rows);
@@ -642,6 +668,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
               </div>
             );
           })}
+        </div>
         </div>
       )}
 
