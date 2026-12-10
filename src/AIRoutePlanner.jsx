@@ -666,7 +666,8 @@ const MAP_TILE_URL = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) || "
 const MAP_TILE_FILTER = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : "grayscale(1) contrast(0.74) brightness(1.2)";
 
 const carSvg = `<svg width="44" height="22" viewBox="0 0 44 22"><ellipse cx="22" cy="20" rx="18" ry="2" fill="rgba(0,0,0,0.25)"/><path d="M3 15c0-3 1-4 4-5l5-4c1-1 3-2 5-2h8c3 0 5 1 7 3l5 2c3 1 4 2 4 5v2c0 1-1 2-2 2H5c-1 0-2-1-2-2z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><path d="M14 9l4-3h6c2 0 3 1 5 3z" fill="#334155"/><circle cx="12" cy="18" r="3" fill="#1e293b"/><circle cx="32" cy="18" r="3" fill="#1e293b"/></svg>`;
-const boltSvg = (fill) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${fill}"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>`;
+// EV charging station icon: pedestal with a screen and a bolt, and a hose ending in a plug.
+const boltSvg = (fill) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="10" height="16" rx="2"/><rect x="6.3" y="5.4" width="5.4" height="4" rx="0.8" fill="${fill}" fill-opacity="0.28" stroke="none"/><path d="M9.6 11.3 8.6 14h1.6l-.6 2.6 2-3.1h-1.6z" fill="${fill}" stroke="none"/><path d="M2.5 21h13"/><path d="M14 9h2.2a2 2 0 0 1 2 2v5.3a1.6 1.6 0 0 0 3.2 0V9.2"/><rect x="20" y="5.6" width="2.8" height="3.6" rx="0.8" fill="${fill}" stroke="none"/></svg>`;
 const fmtGHS = (n) => `GH₵${Number(n).toFixed(2)}`;
 const timeAgo = (iso) => {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -961,7 +962,7 @@ function RouteMap({ T, route, stops, currentPos, destination, origin, data, titl
   const pinHtml = (st, active) => {
     const lab = Number.isFinite(st.alongKm) ? st.alongKm : st.distanceKm;
     const km = Number.isFinite(lab) ? `<div style="position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:#0f172a;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;white-space:nowrap;font-family:inherit;">${lab < 10 ? lab.toFixed(1) : Math.round(lab)} km</div>` : "";
-    return `<div style="position:relative;width:34px;height:34px;">${km}<div style="width:34px;height:34px;border-radius:12px;background:${active?MAP_BLUE:"#fff"};border:2px solid ${MAP_BLUE};box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">${boltSvg(active?"#fff":MAP_BLUE)}</div></div>`;
+    return `<div style="position:relative;width:34px;height:34px;">${km}<div style="width:34px;height:34px;border-radius:12px;background:${active?MAP_BLUE:"#fff"};border:2px solid ${MAP_BLUE};box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">${boltSvg(active?"#fff":MAP_BLUE).replace('width="18" height="18"', 'width="24" height="24"')}</div></div>`;
   };
 
   // 1) create the map once
@@ -1009,7 +1010,7 @@ function RouteMap({ T, route, stops, currentPos, destination, origin, data, titl
     if (endCharger) {
       const bubbleKm = endCharger.isDestination ? route?.distanceKm : endCharger.distKm;
       const bubble = Number.isFinite(bubbleKm) ? `<div style="position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:#0f172a;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;white-space:nowrap;">${bubbleKm < 10 ? bubbleKm.toFixed(1) : Math.round(bubbleKm)} km</div>` : "";
-      const cIcon = L.divIcon({ html:`<div style="position:relative;width:38px;height:38px;">${bubble}<div style="width:38px;height:38px;border-radius:13px;background:${MAP_BLUE};border:2px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;">${boltSvg("#fff")}</div></div>`, className:"", iconSize:[38,38], iconAnchor:[19,19] });
+      const cIcon = L.divIcon({ html:`<div style="position:relative;width:38px;height:38px;">${bubble}<div style="width:38px;height:38px;border-radius:13px;background:${MAP_BLUE};border:2px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;">${boltSvg("#fff").replace('width="18" height="18"', 'width="26" height="26"')}</div></div>`, className:"", iconSize:[38,38], iconAnchor:[19,19] });
       L.marker([endCharger.lat,endCharger.lng],{ icon:cIcon, zIndexOffset:650, interactive:false }).addTo(routeLayer.current);
     }
   }, [ready, route, origin?.lat, origin?.lng, destination?.lat, destination?.lng, endCharger?.lat, endCharger?.lng]);
