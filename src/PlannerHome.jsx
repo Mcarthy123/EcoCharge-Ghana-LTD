@@ -1,0 +1,352 @@
+// ============================================================
+// EcoCharge Ghana — AI Planner Home
+// The first screen of the AI Route Planner: greeting, the driver's vehicle,
+// battery, a "Find closest charging stations" card with a small map, and
+// quick actions. Modelled on the reference video's home screen.
+//
+// HONESTY NOTES:
+// - Battery is the level the driver set themselves (no EV in this app reports
+//   its battery over a network yet). The card says so.
+// - Range = the vehicle's saved range x the battery level. If the vehicle has no
+//   saved range, no range is shown.
+// - Wallet balance and the nearest charger are real; nothing here is invented.
+// - Vehicle controls (doors, climate) and weather from the reference video are
+//   not included: this app has no way to read or control a car.
+// ============================================================
+import { useState, useEffect, useRef, useMemo } from "react";
+
+const BLUE = "#2563eb";
+const INK = "#0f172a";
+const BATTERY_KEY = "eco_ai_battery_state";
+
+const MAP_TILE_URL = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const MAP_TILE_FILTER = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : "grayscale(1) contrast(0.74) brightness(1.2)";
+
+const toRad = (d) => (d * Math.PI) / 180;
+const haversine = (lat1, lng1, lat2, lng2) => {
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+const fmtKm = (km) => {
+  if (km == null || !Number.isFinite(km)) return "—";
+  if (km < 1) return `${Math.max(10, Math.round(km * 100) * 10)} m`;
+  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+};
+const fmtMin = (min) => {
+  if (min == null || !Number.isFinite(min)) return "";
+  if (min < 60) return `${Math.max(1, Math.round(min))} min`;
+  return `${Math.floor(min / 60)}h ${Math.round(min % 60)}m`;
+};
+const timeAgo = (ts) => {
+  const s = Math.max(0, (Date.now() - ts) / 1000);
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+};
+
+const GEO_MAX_ACCURACY_M = 100;
+const GEO_SMOOTH_COUNT = 4;
+const GEO_MIN_MOVE_M = 30;
+const createLocationFilter = () => {
+  let recent = [];
+  let shown = null;
+  return (raw) => {
+    const acc = raw.acc != null && raw.acc > 0 ? raw.acc : 50;
+    if (shown && acc > GEO_MAX_ACCURACY_M) return shown;
+    recent = [...recent.slice(-(GEO_SMOOTH_COUNT - 1)), { lat: raw.lat, lng: raw.lng, acc }];
+    let wSum = 0, lat = 0, lng = 0;
+    for (const r of recent) {
+      const w = 1 / (Math.max(r.acc, 5) ** 2);
+      wSum += w; lat += r.lat * w; lng += r.lng * w;
+    }
+    const avg = { lat: lat / wSum, lng: lng / wSum, acc };
+    const movedM = shown ? haversine(shown.lat, shown.lng, avg.lat, avg.lng) * 1000 : Infinity;
+    if (movedM >= Math.max(GEO_MIN_MOVE_M, Math.min(acc, 60))) shown = avg;
+    return shown;
+  };
+};
+
+const loadLeaflet = () => new Promise((resolve) => {
+  if (window.L) { resolve(); return; }
+  if (!document.getElementById("lcss")) {
+    const l = document.createElement("link"); l.id = "lcss"; l.rel = "stylesheet"; l.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(l);
+  }
+  const existing = document.getElementById("ljs");
+  if (existing) { existing.addEventListener("load", resolve); return; }
+  const s = document.createElement("script"); s.id = "ljs"; s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; s.onload = resolve; document.head.appendChild(s);
+});
+
+const getRoute = async (from, to) => {
+  const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=false`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!data?.routes?.length) throw new Error("No route");
+  const r = data.routes[0];
+  return { coords: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]), distanceKm: r.distance / 1000, durationMin: r.duration / 60 };
+};
+
+const boltSvg = (fill) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${fill}"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>`;
+const carSvg = `<svg width="44" height="22" viewBox="0 0 44 22"><ellipse cx="22" cy="20" rx="18" ry="2" fill="rgba(0,0,0,0.25)"/><path d="M3 15c0-3 1-4 4-5l5-4c1-1 3-2 5-2h8c3 0 5 1 7 3l5 2c3 1 4 2 4 5v2c0 1-1 2-2 2H5c-1 0-2-1-2-2z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><path d="M14 9l4-3h6c2 0 3 1 5 3z" fill="#334155"/><circle cx="12" cy="18" r="3" fill="#1e293b"/><circle cx="32" cy="18" r="3" fill="#1e293b"/></svg>`;
+
+const loadBattery = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BATTERY_KEY) || "null");
+    if (raw && typeof raw.pct === "number") return { pct: raw.pct, updatedAt: raw.updatedAt || null };
+  } catch (e) {}
+  return { pct: 70, updatedAt: null };
+};
+const saveBattery = (pct) => {
+  const state = { pct, updatedAt: Date.now() };
+  try { localStorage.setItem(BATTERY_KEY, JSON.stringify(state)); } catch (e) {}
+  return state;
+};
+
+function BatterySheet({ current, onClose, onSave }) {
+  const [pct, setPct] = useState(current);
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 5000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: "24px 24px 0 0", padding: "22px 20px calc(28px + env(safe-area-inset-bottom, 0px))", width: "100%", maxWidth: 480, color: INK }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <div style={{ fontWeight: 800, fontSize: 17 }}>Battery level</div>
+          <button onClick={onClose} style={{ background: "#f1f5f9", border: "none", borderRadius: 20, padding: "6px 14px", fontWeight: 700, cursor: "pointer", color: INK }}>Close</button>
+        </div>
+        <div style={{ textAlign: "center", fontWeight: 900, fontSize: 44, color: BLUE, margin: "8px 0 14px" }}>{pct}%</div>
+        <input type="range" min={0} max={100} value={pct} onChange={(e) => setPct(parseInt(e.target.value))} style={{ width: "100%", accentColor: BLUE, marginBottom: 18 }} />
+        <button onClick={() => onSave(pct)} style={{ width: "100%", background: BLUE, color: "#fff", border: "none", borderRadius: 30, padding: "15px", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>Save</button>
+        <div style={{ fontSize: 11, color: "#64748b", textAlign: "center", marginTop: 10 }}>Enter what your car's dashboard shows. EcoCharge can't read it from the car yet.</div>
+      </div>
+    </div>
+  );
+}
+
+export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE_ANON, onFindChargers, onPlanTrip, onAssistant }) {
+  const rget = async (path) => {
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${getToken()}` } });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  };
+
+  const [pos, setPos] = useState(null);
+  const [stations, setStations] = useState(null);
+  const [vehicle, setVehicle] = useState(null);
+  const [walletPesewas, setWalletPesewas] = useState(null);
+  const [route, setRoute] = useState(null);
+  const [battery, setBattery] = useState(loadBattery());
+  const [showBattery, setShowBattery] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+
+  const mapEl = useRef(null);
+  const mapInst = useRef(null);
+  const layer = useRef(null);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = String(user?.name || user?.full_name || user?.email?.split("@")[0] || "").trim().split(/\s+/)[0];
+
+  // location
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    const smooth = createLocationFilter();
+    const ok = (p) => {
+      const s = smooth({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy });
+      if (s) setPos((prev) => (prev && prev.lat === s.lat && prev.lng === s.lng ? prev : { lat: s.lat, lng: s.lng }));
+    };
+    navigator.geolocation.getCurrentPosition(ok, () => {}, { enableHighAccuracy: true, timeout: 10000 });
+    const id = navigator.geolocation.watchPosition(ok, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, []);
+
+  // stations, vehicle, wallet
+  useEffect(() => {
+    let off = false;
+    rget("stations?select=id,name,lat,lng,city,open,bays").then((rows) => {
+      if (off) return;
+      setStations((Array.isArray(rows) ? rows : []).map((s) => ({ ...s, lat: Number(s.lat), lng: Number(s.lng) })).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lng)));
+    });
+    if (user?.id) {
+      rget(`user_vehicles?user_id=eq.${user.id}&order=created_at.asc`).then((v) => {
+        if (off || !Array.isArray(v) || !v.length) return;
+        setVehicle(v.find((x) => x.is_default) || v[0]);
+      });
+      rget(`wallets?user_id=eq.${user.id}&select=balance_pesewas`).then((w) => {
+        if (!off && Array.isArray(w) && w[0]) setWalletPesewas(w[0].balance_pesewas);
+      });
+    }
+    return () => { off = true; };
+  }, []);
+
+  const nearest = useMemo(() => {
+    if (!pos || !stations || !stations.length) return null;
+    return stations
+      .map((s) => ({ ...s, distanceKm: haversine(pos.lat, pos.lng, s.lat, s.lng) }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  }, [pos, stations]);
+
+  // road route to the nearest station (for the small map)
+  useEffect(() => {
+    if (!pos || !nearest) return;
+    let off = false;
+    getRoute(pos, { lat: nearest.lat, lng: nearest.lng }).then((r) => { if (!off) setRoute(r); }).catch(() => {});
+    return () => { off = true; };
+  }, [nearest?.id, !!pos]);
+
+  // small, non-interactive map
+  useEffect(() => {
+    let cancelled = false;
+    loadLeaflet().then(() => {
+      if (cancelled || !mapEl.current || mapInst.current) return;
+      const L = window.L;
+      const map = L.map(mapEl.current, { attributionControl: false, zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.25 });
+      const tiles = L.tileLayer(MAP_TILE_URL, { maxZoom: 19 }).addTo(map);
+      if (tiles.getContainer && tiles.getContainer()) tiles.getContainer().style.filter = MAP_TILE_FILTER;
+      layer.current = L.layerGroup().addTo(map);
+      map.setView([7.95, -1.03], 6);
+      mapInst.current = map;
+      setTimeout(() => map.invalidateSize(), 200);
+      setMapReady(true);
+    });
+    return () => { cancelled = true; if (mapInst.current) { mapInst.current.remove(); mapInst.current = null; } };
+  }, []);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const L = window.L, map = mapInst.current;
+    layer.current.clearLayers();
+    if (route) {
+      L.polyline(route.coords, { color: "#fff", weight: 8, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(layer.current);
+      L.polyline(route.coords, { color: BLUE, weight: 4, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(layer.current);
+    }
+    const pts = [];
+    if (pos) {
+      pts.push([pos.lat, pos.lng]);
+      L.marker([pos.lat, pos.lng], { icon: L.divIcon({ html: carSvg, className: "", iconSize: [44, 22], iconAnchor: [22, 11] }), interactive: false }).addTo(layer.current);
+    }
+    if (nearest) {
+      pts.push([nearest.lat, nearest.lng]);
+      L.marker([nearest.lat, nearest.lng], { icon: L.divIcon({ html: `<div style="width:34px;height:34px;border-radius:12px;background:${BLUE};border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">${boltSvg("#fff")}</div>`, className: "", iconSize: [34, 34], iconAnchor: [17, 17] }), interactive: false }).addTo(layer.current);
+    }
+    map.invalidateSize();
+    if (route) map.fitBounds(L.latLngBounds(route.coords), { padding: [26, 26] });
+    else if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 15 });
+    else if (pts.length === 1) map.setView(pts[0], 14);
+  }, [mapReady, route, pos?.lat, pos?.lng, nearest?.id]);
+
+  const rangeKm = vehicle?.estimated_range ? Math.round(Number(vehicle.estimated_range) * battery.pct / 100) : null;
+  const barColor = battery.pct <= 15 ? "#dc2626" : battery.pct <= 35 ? "#f59e0b" : "#16a34a";
+  const vehicleName = vehicle ? [vehicle.manufacturer, vehicle.model].filter(Boolean).join(" ") || vehicle.nickname : "";
+
+  const card = { background: "#fff", borderRadius: 22, boxShadow: "0 6px 22px rgba(15,23,42,0.08)" };
+  const quick = [
+    { label: "Reserve", icon: "fa-calendar-check", action: () => go("reservations") },
+    { label: "Plan a trip", icon: "fa-route", action: onPlanTrip },
+    { label: "AI assistant", icon: "fa-robot", action: onAssistant },
+    { label: "My vehicles", icon: "fa-car-side", action: () => go("myvehicles") },
+  ];
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "#f1f5f9", color: INK, fontFamily: "inherit" }}>
+      {showBattery && <BatterySheet current={battery.pct} onClose={() => setShowBattery(false)} onSave={(p) => { setBattery(saveBattery(p)); setShowBattery(false); }} />}
+
+      <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", paddingBottom: 96 }}>
+        <div style={{ background: `linear-gradient(160deg, ${INK}, #1e293b)`, color: "#fff", padding: "calc(16px + env(safe-area-inset-top, 0px)) 20px 70px", position: "relative", minHeight: 250, overflow: "hidden" }}>
+          <button onClick={() => go("home")} aria-label="Back" style={{ background: "rgba(255,255,255,0.12)", border: "none", color: "#fff", borderRadius: 20, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>← Home</button>
+          <div style={{ marginTop: 18, maxWidth: "62%" }}>
+            <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>{greeting}{firstName ? "," : ""}</div>
+            {firstName && <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>{firstName}</div>}
+            {vehicleName && <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 8 }}>{vehicleName}</div>}
+            {!vehicle && <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 8 }}>Add your vehicle for accurate range.</div>}
+          </div>
+          <div style={{ position: "absolute", right: -10, bottom: 54, width: "56%", height: 130, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+            {vehicle?.image_url
+              ? <img src={vehicle.image_url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              : <i className="fas fa-car-side" style={{ fontSize: 76, color: "rgba(255,255,255,0.22)", marginBottom: 14 }} />}
+          </div>
+        </div>
+
+        <div style={{ marginTop: -44, padding: "0 16px", position: "relative" }}>
+          <div style={{ display: "flex", gap: 12, marginBottom: 12 }}>
+            <div style={{ ...card, flex: 1.15, padding: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: 14 }}>Battery</div>
+                  <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 2 }}>{battery.updatedAt ? `Set by you ${timeAgo(battery.updatedAt)}` : "Not set yet"}</div>
+                </div>
+                <button onClick={() => setShowBattery(true)} style={{ background: `${BLUE}14`, color: BLUE, border: "none", borderRadius: 14, padding: "5px 11px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Update</button>
+              </div>
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 14 }}>
+                <div style={{ width: 34, height: 88, borderRadius: 10, background: "#e2e8f0", position: "relative", overflow: "hidden", flexShrink: 0 }}>
+                  <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${battery.pct}%`, background: barColor, transition: "height .4s ease" }} />
+                </div>
+                <div>
+                  <div style={{ fontWeight: 900, fontSize: 30, lineHeight: 1 }}>{battery.pct}<span style={{ fontSize: 16 }}>%</span></div>
+                  <div style={{ fontSize: 11, color: "#64748b", marginTop: 6 }}>{rangeKm != null ? `≈ ${rangeKm} km range` : "Range needs a saved vehicle"}</div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ ...card, padding: 14, flex: 1 }}>
+                <div style={{ fontSize: 11, color: "#64748b" }}>Wallet</div>
+                <div style={{ fontWeight: 800, fontSize: 20, marginTop: 6 }}>{walletPesewas != null ? `GH₵${(walletPesewas / 100).toFixed(2)}` : "—"}</div>
+              </div>
+              <div style={{ ...card, padding: 14, flex: 1 }}>
+                <div style={{ fontSize: 11, color: "#64748b" }}>Nearest charger</div>
+                <div style={{ fontWeight: 800, fontSize: 20, marginTop: 6 }}>{nearest ? fmtKm(route ? route.distanceKm : nearest.distanceKm) : "—"}</div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ ...card, padding: 0, overflow: "hidden", marginBottom: 18, display: "flex", minHeight: 150 }}>
+            <div style={{ flex: 1.1, padding: 16, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.25 }}>Find closest charging stations</div>
+                <div style={{ fontSize: 11, color: "#64748b", marginTop: 6, lineHeight: 1.5 }}>
+                  {nearest ? `${nearest.name}${route ? ` · ${fmtMin(route.durationMin)} drive` : ""}` : pos ? "Looking for stations…" : "Turn on location to see chargers near you."}
+                </div>
+              </div>
+              <button onClick={onFindChargers} style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 30, padding: "12px 18px", fontSize: 14, fontWeight: 800, cursor: "pointer", alignSelf: "flex-start", marginTop: 12 }}>Get Directions</button>
+            </div>
+            <div onClick={onFindChargers} style={{ flex: 1, position: "relative", minWidth: 130, cursor: "pointer" }}>
+              <div ref={mapEl} style={{ position: "absolute", inset: 0 }} />
+              {nearest && (route || nearest.distanceKm != null) && (
+                <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, background: "#fff", borderRadius: 12, padding: "4px 9px", fontSize: 10, fontWeight: 800, boxShadow: "0 3px 10px rgba(0,0,0,0.2)" }}>
+                  {route ? `${fmtMin(route.durationMin)} · ${fmtKm(route.distanceKm)}` : fmtKm(nearest.distanceKm)}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{ fontWeight: 800, fontSize: 16, margin: "0 2px 10px" }}>Quick actions</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10 }}>
+            {quick.map((q) => (
+              <button key={q.label} onClick={q.action} style={{ ...card, border: "none", padding: "16px 4px 12px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, color: INK, fontFamily: "inherit" }}>
+                <span style={{ width: 40, height: 40, borderRadius: 14, background: `${BLUE}14`, color: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>
+                  <i className={`fas ${q.icon}`} />
+                </span>
+                <span style={{ fontSize: 11, fontWeight: 700 }}>{q.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, display: "flex", justifyContent: "space-around", padding: "10px 0 calc(10px + env(safe-area-inset-bottom, 0px))", borderTop: "1px solid #e2e8f0", background: "#fff", zIndex: 50 }}>
+        {[
+          { label: "Home", icon: "fa-home", action: () => go("home") },
+          { label: "Stations", icon: "fa-map-marker-alt", action: () => go("map") },
+          { label: "AI Planner", icon: "fa-route", action: () => {}, active: true },
+          { label: "Bookings", icon: "fa-calendar-alt", action: () => go("reservations") },
+          { label: "Account", icon: "fa-user", action: () => go("profile") },
+        ].map((item) => (
+          <button key={item.label} onClick={item.action} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontFamily: "inherit", minWidth: 56 }}>
+            <i className={`fas ${item.icon}`} style={{ fontSize: 18, color: item.active ? BLUE : "#94a3b8" }} />
+            <span style={{ fontSize: 10, fontWeight: item.active ? 700 : 500, color: item.active ? BLUE : "#94a3b8" }}>{item.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
