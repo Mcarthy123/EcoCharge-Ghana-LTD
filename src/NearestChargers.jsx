@@ -163,7 +163,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
     (async () => {
       const get = async (path) => {
         try {
-          const r = await fetch(`${ctx.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: ctx.SUPABASE_ANON, Authorization: `Bearer ${ctx.getToken()}` } });
+          const r = await fetch(`${ctx.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: ctx.SUPABASE_ANON, Authorization: `Bearer ${(ctx.getToken && ctx.getToken()) || ctx.SUPABASE_ANON}` } });
           return r.ok ? await r.json() : null;
         } catch (e) { return null; }
       };
@@ -355,11 +355,11 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
 }
 
 // ── MAIN SCREEN ────────────────────────────────────────────────
-export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE_ANON, onReserve, onBack, onPlanTrip }) {
+export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE_ANON, onReserve, onBack, onPlanTrip, bottomOffset = 0 }) {
   const ctx = useMemo(() => ({ SUPABASE_URL, SUPABASE_ANON, getToken }), [SUPABASE_URL, SUPABASE_ANON, getToken]);
   const rget = async (path) => {
     try {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${getToken()}` } });
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${(getToken && getToken()) || SUPABASE_ANON}` } });
       return r.ok ? await r.json() : null;
     } catch (e) { return null; }
   };
@@ -560,7 +560,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
     L.polyline(r.coords, { color: "#ffffff", weight: 10, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(routeLayer.current);
     L.polyline(r.coords, { color: BLUE, weight: 5, opacity: 1, lineCap: "round", lineJoin: "round" }).addTo(routeLayer.current);
     map.invalidateSize();
-    map.fitBounds(L.latLngBounds(r.coords), { paddingTopLeft: [40, 90], paddingBottomRight: [40, 250] });
+    map.fitBounds(L.latLngBounds(r.coords), { paddingTopLeft: [40, 150], paddingBottomRight: [40, 250 + bottomOffset] });
   }, [mapReady, selectedId, routes[selectedId]]);
 
   // selecting a station (from a pin or from swiping the cards)
@@ -626,7 +626,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
       )}
 
       {near.length > 0 && (
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: "calc(12px + env(safe-area-inset-bottom, 0px))", zIndex: 1000 }}>
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: `calc(${12 + bottomOffset}px + env(safe-area-inset-bottom, 0px))`, zIndex: 1000 }}>
         {placeName && (
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
             <div style={{ background: INK, color: "#fff", borderRadius: 22, padding: "9px 16px", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 8, maxWidth: "86%", boxShadow: "0 4px 14px rgba(0,0,0,0.3)" }}>
