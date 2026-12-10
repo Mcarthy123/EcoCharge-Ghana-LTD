@@ -14,6 +14,7 @@ import CompatibleChargers from "./CompatibleChargers";
 import FamilySharing from "./FamilySharing";
 import FleetDashboard from "./FleetDashboard";
 import QuickConnect from "./QuickConnect";
+import NearestChargers from "./NearestChargers";
 
 const SUPABASE_URL  = import.meta.env.VITE_SUPABASE_URL        || "";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY   || "";
@@ -9866,7 +9867,7 @@ useEffect(()=>{
     editprofile:    <EditProfileScreen go={goSecure} user={user} setUser={setUser}/>,
     vehicleonboarding: <VehicleOnboardingScreen go={go} user={user}/>,
     home:           <Home {...props}/>,
-    map:            <MapScreen {...props}/>,
+    map:            <NearestChargers user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} bottomOffset={100} onBack={()=>go("home")} onPlanTrip={()=>goSecure("routeplanner")} onReserve={(intent)=>{ setPendingReservation(intent); goSecure("reservations"); }}/>,
     detail:         <Detail {...props}/>,
     chargerdetail:  <ChargerDetail {...props}/>,
     vehicles:       <Vehicles {...props}/>,
