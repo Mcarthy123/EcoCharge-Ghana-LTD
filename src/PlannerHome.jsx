@@ -90,6 +90,18 @@ const getRoute = async (from, to) => {
 const boltSvg = (fill) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="${fill}"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>`;
 const carSvg = `<svg width="44" height="22" viewBox="0 0 44 22"><ellipse cx="22" cy="20" rx="18" ry="2" fill="rgba(0,0,0,0.25)"/><path d="M3 15c0-3 1-4 4-5l5-4c1-1 3-2 5-2h8c3 0 5 1 7 3l5 2c3 1 4 2 4 5v2c0 1-1 2-2 2H5c-1 0-2-1-2-2z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><path d="M14 9l4-3h6c2 0 3 1 5 3z" fill="#334155"/><circle cx="12" cy="18" r="3" fill="#1e293b"/><circle cx="32" cy="18" r="3" fill="#1e293b"/></svg>`;
 
+const heroCar = `<svg viewBox="0 0 320 120" width="100%" height="100%" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg">
+  <defs><linearGradient id="hcBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient></defs>
+  <ellipse cx="160" cy="108" rx="132" ry="7" fill="rgba(0,0,0,0.35)"/>
+  <path d="M22 84c0-12 4-18 16-22l36-12c10-9 22-15 38-17h62c20 0 36 8 52 22l32 8c14 4 22 10 22 22v12c0 5-4 9-9 9H31c-5 0-9-4-9-9z" fill="url(#hcBody)" stroke="#94a3b8" stroke-width="1.5"/>
+  <path d="M100 48c8-7 17-11 28-12h56c14 0 27 6 40 17l-6 3H100z" fill="#1e293b" opacity="0.92"/>
+  <path d="M158 36v17" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="268" y="74" width="26" height="6" rx="3" fill="#fde68a"/>
+  <circle cx="86" cy="96" r="17" fill="#0f172a"/><circle cx="86" cy="96" r="8" fill="#94a3b8"/>
+  <circle cx="236" cy="96" r="17" fill="#0f172a"/><circle cx="236" cy="96" r="8" fill="#94a3b8"/>
+  <path d="M148 66l-8 14h7l-3 11 13-17h-8z" fill="#2563eb"/>
+</svg>`;
+
 const loadBattery = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(BATTERY_KEY) || "null");
@@ -178,6 +190,14 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
     return () => { off = true; };
   }, []);
 
+  const nearbyList = useMemo(() => {
+    if (!pos || !stations || !stations.length) return [];
+    return stations
+      .map((s) => ({ ...s, distanceKm: haversine(pos.lat, pos.lng, s.lat, s.lng) }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 3);
+  }, [pos, stations]);
+
   const nearest = useMemo(() => {
     if (!pos || !stations || !stations.length) return null;
     return stations
@@ -234,6 +254,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
     else if (pts.length === 1) map.setView(pts[0], 14);
   }, [mapReady, route, pos?.lat, pos?.lng, nearest?.id]);
 
+  const stale = !!battery.updatedAt && Date.now() - battery.updatedAt > 24 * 3600 * 1000;
   const rangeKm = vehicle?.estimated_range ? Math.round(Number(vehicle.estimated_range) * battery.pct / 100) : null;
   const barColor = battery.pct <= 15 ? "#dc2626" : battery.pct <= 35 ? "#f59e0b" : "#16a34a";
   const vehicleName = vehicle ? [vehicle.manufacturer, vehicle.model].filter(Boolean).join(" ") || vehicle.nickname : "";
@@ -257,12 +278,16 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
             <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>{greeting}{firstName ? "," : ""}</div>
             {firstName && <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>{firstName}</div>}
             {vehicleName && <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 8 }}>{vehicleName}</div>}
-            {!vehicle && <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 8 }}>Add your vehicle for accurate range.</div>}
+            {!vehicle && (
+              <button onClick={() => go("myvehicles")} style={{ marginTop: 12, background: BLUE, color: "#fff", border: "none", borderRadius: 20, padding: "9px 16px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+                Add your vehicle
+              </button>
+            )}
           </div>
           <div style={{ position: "absolute", right: -10, bottom: 54, width: "56%", height: 130, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
             {vehicle?.image_url
               ? <img src={vehicle.image_url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
-              : <i className="fas fa-car-side" style={{ fontSize: 76, color: "rgba(255,255,255,0.22)", marginBottom: 14 }} />}
+              : <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: heroCar }} />}
           </div>
         </div>
 
@@ -272,7 +297,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 14 }}>Battery</div>
-                  <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 2 }}>{battery.updatedAt ? `Set by you ${timeAgo(battery.updatedAt)}` : "Not set yet"}</div>
+                  <div style={{ fontSize: 10, color: stale ? "#d97706" : "#94a3b8", fontWeight: stale ? 700 : 400, marginTop: 2 }}>{battery.updatedAt ? (stale ? `Last set ${timeAgo(battery.updatedAt)}. Please update` : `Set by you ${timeAgo(battery.updatedAt)}`) : "Not set yet"}</div>
                 </div>
                 <button onClick={() => setShowBattery(true)} style={{ background: `${BLUE}14`, color: BLUE, border: "none", borderRadius: 14, padding: "5px 11px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Update</button>
               </div>
@@ -282,7 +307,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
                 </div>
                 <div>
                   <div style={{ fontWeight: 900, fontSize: 30, lineHeight: 1 }}>{battery.pct}<span style={{ fontSize: 16 }}>%</span></div>
-                  <div style={{ fontSize: 11, color: "#64748b", marginTop: 6 }}>{rangeKm != null ? `≈ ${rangeKm} km range` : "Range needs a saved vehicle"}</div>
+                  <div style={{ fontSize: 11, color: "#64748b", marginTop: 6 }}>{rangeKm != null ? `≈ ${rangeKm} km range${stale ? " (may be out of date)" : ""}` : "Range needs a saved vehicle"}</div>
                 </div>
               </div>
             </div>
@@ -330,6 +355,25 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
               </button>
             ))}
           </div>
+
+          {nearbyList.length > 0 && (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "22px 2px 10px" }}>
+                <div style={{ fontWeight: 800, fontSize: 16 }}>Chargers near you</div>
+                <button onClick={onFindChargers} style={{ background: "none", border: "none", color: BLUE, fontWeight: 800, fontSize: 12, cursor: "pointer" }}>See all</button>
+              </div>
+              {nearbyList.map((st) => (
+                <div key={st.id} onClick={onFindChargers} style={{ ...card, padding: "12px 14px", marginBottom: 10, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 13, background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }} dangerouslySetInnerHTML={{ __html: boltSvg("#fff") }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 800, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{st.name}</div>
+                    <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{st.city || "Ghana"}</div>
+                  </div>
+                  <div style={{ fontWeight: 800, fontSize: 13, color: BLUE }}>{fmtKm(st.distanceKm)}</div>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>
 
