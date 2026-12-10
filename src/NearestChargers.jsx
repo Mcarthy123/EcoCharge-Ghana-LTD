@@ -127,6 +127,16 @@ const stationStatus = (s, rows) => {
   if (Number.isFinite(s.open) && s.open > 0) return "Available";
   return "Busy";
 };
+// Plugs free / total, counted from the real charger rows. The old station-level
+// numbers can be out of date, so they are only used when a station has no chargers listed.
+const plugInfo = (s, rows) => {
+  if (rows && rows.length) {
+    const open = rows.filter((c) => /avail|idle|free/.test(String(c.status || "").toLowerCase())).length;
+    return { open, total: rows.length };
+  }
+  if (Number.isFinite(s.open) && Number.isFinite(s.bays) && s.bays > 0) return { open: s.open, total: s.bays };
+  return null;
+};
 const statusColor = (st) => (st === "Available" ? "#16a34a" : st === "Busy" ? "#dc2626" : "#64748b");
 
 const Stars = ({ value, size = 13 }) => (
@@ -174,7 +184,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
 
   const { price, kw } = chargerSummary(rows);
   const status = stationStatus(s, rows);
-  const hasBays = Number.isFinite(s.open) && Number.isFinite(s.bays) && s.bays > 0;
+  const plugs = plugInfo(s, rows);
   const total = summary ? Number(summary.review_count) : 0;
   const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
   const km = route ? route.distanceKm : distanceKm;
@@ -259,7 +269,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
 
           <div style={{ display: "flex", gap: 10, marginBottom: 6 }}>
             {tile("Power", kw ? `${kw} kW` : "—", kw ? null : "not listed")}
-            {tile("Plugs available", hasBays ? `${s.open}/${s.bays}` : "—")}
+            {tile("Plugs available", plugs ? `${plugs.open}/${plugs.total}` : "—")}
             {tile("Price per kWh", price ? fmtGHS(price) : "—", price ? null : "not listed")}
           </div>
 
@@ -503,7 +513,9 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
 
   // 6) pins
   const pinHtml = (s, active) => {
-    const km = s.distanceKm != null ? `<div style="position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:${INK};color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;white-space:nowrap;">${fmtKm(s.distanceKm)}</div>` : "";
+    const routed = routes[s.id];
+    const kmVal = routed ? routed.distanceKm : s.distanceKm;
+    const km = kmVal != null ? `<div style="position:absolute;left:50%;top:-22px;transform:translateX(-50%);background:${INK};color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;white-space:nowrap;">${routed ? "" : "~"}${fmtKm(kmVal)}</div>` : "";
     return `<div style="position:relative;width:34px;height:34px;">${km}<div style="width:34px;height:34px;border-radius:12px;background:${active ? BLUE : "#fff"};border:2px solid ${BLUE};box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">${boltSvg(active ? "#fff" : BLUE)}</div></div>`;
   };
   useEffect(() => {
@@ -515,7 +527,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
         .on("click", () => chooseStation(s.id, true))
         .addTo(pinLayer.current);
     });
-  }, [mapReady, nearKey, selectedId]);
+  }, [mapReady, nearKey, selectedId, routes[selectedId]]);
 
   // when we have no location, show all the stations we found
   useEffect(() => {
@@ -626,7 +638,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
           {near.map((s) => {
             const rows = chargers[s.id] || [];
             const { price } = chargerSummary(rows);
-            const hasBays = Number.isFinite(s.open) && Number.isFinite(s.bays) && s.bays > 0;
+            const plugs = plugInfo(s, rows);
             const rt = ratings[String(s.id)];
             const rc = rt ? Number(rt.review_count) : 0;
             const route = routes[s.id];
@@ -644,7 +656,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
                     <div style={{ fontWeight: 800, fontSize: 15, color: INK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
                     <div style={{ fontSize: 12, marginTop: 4, color: "#475569" }}>
                       <span style={{ color: BLUE, fontWeight: 700 }}>{price ? `${fmtGHS(price)}/kWh` : "Price not listed"}</span>
-                      {hasBays ? ` · ${s.open}/${s.bays} plugs` : ""}
+                      {plugs ? ` · ${plugs.open}/${plugs.total} plugs` : ""}
                     </div>
                     <div style={{ fontSize: 12, marginTop: 3, color: "#64748b" }}>
                       {rc > 0 && <><span style={{ color: "#f59e0b" }}>★</span> {Number(rt.avg_rating).toFixed(1)} · </>}
