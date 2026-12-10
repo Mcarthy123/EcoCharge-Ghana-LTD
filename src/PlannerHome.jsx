@@ -137,7 +137,7 @@ function BatterySheet({ current, onClose, onSave }) {
 export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE_ANON, onFindChargers, onPlanTrip, onAssistant }) {
   const rget = async (path) => {
     try {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${getToken()}` } });
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${(getToken && getToken()) || SUPABASE_ANON}` } });
       return r.ok ? await r.json() : null;
     } catch (e) { return null; }
   };
