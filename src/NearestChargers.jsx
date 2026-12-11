@@ -26,7 +26,6 @@ const DEFAULT_CENTER = [7.95, -1.03]; // middle of Ghana, used until we know whe
 
 // Key-free OpenStreetMap tiles by default (same setting as the AI Route Planner).
 const MAP_TILE_URL = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const MAP_TILE_FILTER = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : "grayscale(1) contrast(0.74) brightness(1.2)";
 
 const AMENITY_LABELS = {
   wifi: "Free Wi-Fi", cafe: "Café", shop: "Shop", restroom: "Restroom", security: "24/7 Security",
@@ -34,6 +33,20 @@ const AMENITY_LABELS = {
 };
 
 // ── HELPERS ───────────────────────────────────────────────────
+// ── THEME: follows the app's dark / light mode (T is the app's theme object) ──
+const isDarkTheme = (T) => {
+  const c = String((T && T.bg) || "").replace("#", "");
+  if (c.length !== 6) return false;
+  const n = parseInt(c, 16);
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 110;
+};
+const makePalette = (dark) => dark
+  ? { dark: true, pageBg: "#0B0F14", sheet: "#111827", tile: "#1a1f2a", tile2: "#161c27", track: "#2a3040", border: "#222632", text: "#ffffff", body: "#cbd5e1", muted: "#9ca3af", subtle: "#6b7280", mapBg: "#0B0F14", headerBg: "#020617" }
+  : { dark: false, pageBg: "#f1f5f9", sheet: "#ffffff", tile: "#f1f5f9", tile2: "#f8fafc", track: "#e2e8f0", border: "#e2e8f0", text: "#0f172a", body: "#334155", muted: "#64748b", subtle: "#94a3b8", mapBg: "#e5e7eb", headerBg: "#0f172a" };
+const LIGHT_TILE_FILTER = "grayscale(1) contrast(0.74) brightness(1.2)";
+const DARK_TILE_FILTER = "invert(1) hue-rotate(180deg) grayscale(0.6) brightness(0.82) contrast(0.95)";
+const tileFilterFor = (dark) => ((import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : (dark ? DARK_TILE_FILTER : LIGHT_TILE_FILTER));
+
 const toRad = (d) => (d * Math.PI) / 180;
 const haversine = (lat1, lng1, lat2, lng2) => {
   const R = 6371;
@@ -146,47 +159,81 @@ const Stars = ({ value, size = 13 }) => (
   </span>
 );
 
-const IconBtn = ({ children, onClick, label, style }) => (
+const IconBtn = ({ children, onClick, label, style, P }) => (
   <button onClick={onClick} aria-label={label}
-    style={{ width: 42, height: 42, borderRadius: "50%", background: "#fff", border: "none", boxShadow: "0 4px 14px rgba(0,0,0,0.22)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: INK, fontSize: 18, fontWeight: 700, ...style }}>
+    style={{ width: 42, height: 42, borderRadius: "50%", background: P.sheet, border: "none", boxShadow: "0 4px 14px rgba(0,0,0,0.22)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: P.text, fontSize: 18, fontWeight: 700, ...style }}>
     {children}
   </button>
 );
 
 // ── DETAILS PAGE ───────────────────────────────────────────────
-function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, onClose, onReserve, ctx }) {
+function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, onClose, onReserve, ctx, P, userId }) {
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [myRating, setMyRating] = useState(0);
+  const [myComment, setMyComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const authHeaders = () => ({ apikey: ctx.SUPABASE_ANON, Authorization: `Bearer ${(ctx.getToken && ctx.getToken()) || ctx.SUPABASE_ANON}` });
 
-  useEffect(() => {
-    let off = false;
-    (async () => {
-      const get = async (path) => {
-        try {
-          const r = await fetch(`${ctx.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: ctx.SUPABASE_ANON, Authorization: `Bearer ${(ctx.getToken && ctx.getToken()) || ctx.SUPABASE_ANON}` } });
-          return r.ok ? await r.json() : null;
-        } catch (e) { return null; }
-      };
-      const sid = encodeURIComponent(s.id);
-      const [reviews, amenities] = await Promise.all([
-        get(`station_reviews?station_id=eq.${sid}&order=created_at.desc&limit=10&select=id,rating,comment,author_name,created_at`),
-        get(`station_amenities?station_id=eq.${sid}&select=amenity`),
-      ]);
-      if (off) return;
-      setInfo({
-        reviewsAvailable: Array.isArray(reviews),
-        reviews: Array.isArray(reviews) ? reviews : [],
-        amenities: Array.isArray(amenities) ? amenities.map((a) => a.amenity) : [],
+  const get = async (path) => {
+    try {
+      const r = await fetch(`${ctx.SUPABASE_URL}/rest/v1/${path}`, { headers: authHeaders() });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  };
+  const load = async () => {
+    const sid = encodeURIComponent(s.id);
+    const [reviews, amenities, sum] = await Promise.all([
+      get(`station_reviews?station_id=eq.${sid}&order=created_at.desc&limit=10&select=id,user_id,rating,comment,created_at`),
+      get(`station_amenities?station_id=eq.${sid}&select=amenity`),
+      get(`station_rating_summary?station_id=eq.${sid}`),
+    ]);
+    const list = Array.isArray(reviews) ? reviews : [];
+    setInfo({
+      reviewsAvailable: Array.isArray(reviews),
+      reviews: list,
+      amenities: Array.isArray(amenities) ? amenities.map((a) => a.amenity) : [],
+      summary: Array.isArray(sum) && sum[0] ? sum[0] : null,
+    });
+    const mine = userId ? list.find((r) => r.user_id === userId) : null;
+    if (mine) { setMyRating(mine.rating); setMyComment(mine.comment || ""); }
+    setLoading(false);
+  };
+  useEffect(() => { setMsg(""); load(); }, [s.id]);
+
+  const submitReview = async () => {
+    if (!myRating) { setMsg("Tap a star to rate."); return; }
+    setBusy(true); setMsg("");
+    try {
+      const res = await fetch(`${ctx.SUPABASE_URL}/rest/v1/station_reviews?on_conflict=station_id,user_id`, {
+        method: "POST",
+        headers: { ...authHeaders(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ station_id: Number(s.id), user_id: userId, rating: myRating, comment: (myComment || "").trim() || null }),
       });
-      setLoading(false);
-    })();
-    return () => { off = true; };
-  }, [s.id]);
+      if (res.ok) { setMsg("Thank you. Your review is saved."); await load(); }
+      else if (res.status === 401 || res.status === 403) setMsg("You can review a station after you have completed a charge there.");
+      else setMsg("Could not save your review. Please try again.");
+    } catch (e) { setMsg("Could not save your review. Check your connection."); }
+    setBusy(false);
+  };
+  const deleteReview = async () => {
+    const mine = info?.reviews.find((r) => r.user_id === userId);
+    if (!mine) return;
+    setBusy(true); setMsg("");
+    try {
+      const res = await fetch(`${ctx.SUPABASE_URL}/rest/v1/station_reviews?id=eq.${mine.id}`, { method: "DELETE", headers: authHeaders() });
+      if (res.ok) { setMyRating(0); setMyComment(""); setMsg("Review removed."); await load(); }
+      else setMsg("Could not remove your review.");
+    } catch (e) { setMsg("Could not remove your review."); }
+    setBusy(false);
+  };
 
   const { price, kw } = chargerSummary(rows);
   const status = stationStatus(s, rows);
   const plugs = plugInfo(s, rows);
-  const total = summary ? Number(summary.review_count) : 0;
+  const sumData = (info && info.summary) || summary;
+  const total = sumData ? Number(sumData.review_count) : 0;
   const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
   const km = route ? route.distanceKm : distanceKm;
   const batteryKmLeft = battery && vehicle?.estimated_range ? Math.round(Number(vehicle.estimated_range) * battery.pct / 100) : null;
@@ -207,27 +254,27 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
   });
 
   const tile = (label, value, sub) => (
-    <div style={{ flex: 1, background: "#f1f5f9", borderRadius: 16, padding: "14px 10px", textAlign: "center", minWidth: 0 }}>
+    <div style={{ flex: 1, background: P.tile, borderRadius: 16, padding: "14px 10px", textAlign: "center", minWidth: 0 }}>
       <div style={{ fontWeight: 800, fontSize: 15 }}>{value}</div>
-      <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{label}</div>
-      {sub && <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 2 }}>{sub}</div>}
+      <div style={{ fontSize: 11, color: P.muted, marginTop: 4 }}>{label}</div>
+      {sub && <div style={{ fontSize: 10, color: P.subtle, marginTop: 2 }}>{sub}</div>}
     </div>
   );
 
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 5000, background: "#e2e8f0", display: "flex", flexDirection: "column", color: INK, fontFamily: "inherit" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 5000, background: P.pageBg, display: "flex", flexDirection: "column", color: P.text, fontFamily: "inherit" }}>
       <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
         <div style={{ position: "relative", height: 250, background: s.photo_url ? "#cbd5e1" : `linear-gradient(135deg, ${BLUE}22, #dbeafe)`, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {s.photo_url
             ? <img src={s.photo_url} alt={s.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
             : <span dangerouslySetInnerHTML={{ __html: boltSvg(BLUE).replace('width="18" height="18"', 'width="56" height="56"') }} />}
           <button onClick={onClose} aria-label="Back"
-            style={{ position: "absolute", left: 14, top: "calc(14px + env(safe-area-inset-top, 0px))", background: "#fff", border: "none", borderRadius: 22, padding: "10px 16px", fontSize: 13, fontWeight: 700, color: INK, cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.2)" }}>
+            style={{ position: "absolute", left: 14, top: "calc(14px + env(safe-area-inset-top, 0px))", background: P.sheet, border: "none", borderRadius: 22, padding: "10px 16px", fontSize: 13, fontWeight: 700, color: P.text, cursor: "pointer", boxShadow: "0 4px 14px rgba(0,0,0,0.2)" }}>
             ← Details
           </button>
         </div>
 
-        <div style={{ background: INK, color: "#fff", borderRadius: "26px 26px 0 0", marginTop: -28, padding: "20px 20px 46px", position: "relative" }}>
+        <div style={{ background: P.headerBg, color: "#fff", borderRadius: "26px 26px 0 0", marginTop: -28, padding: "20px 20px 46px", position: "relative" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ width: 38, height: 38, borderRadius: "50%", background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
               dangerouslySetInnerHTML={{ __html: boltSvg("#fff") }} />
@@ -235,35 +282,35 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
             {battery && (
               <div style={{ textAlign: "right", flexShrink: 0 }}>
                 <div style={{ fontWeight: 800, fontSize: 16, color: "#38bdf8" }}>{battery.pct}%</div>
-                <div style={{ fontSize: 10, color: "#94a3b8" }}>{batteryKmLeft != null ? `${batteryKmLeft} km left` : "battery"}</div>
+                <div style={{ fontSize: 10, color: P.subtle }}>{batteryKmLeft != null ? `${batteryKmLeft} km left` : "battery"}</div>
               </div>
             )}
           </div>
           <div style={{ display: "flex", gap: 28, marginTop: 18 }}>
             <div>
               <div style={{ fontWeight: 800, fontSize: 20 }}>{fmtKm(km) || "—"}</div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>Distance{route ? "" : " (straight line)"}</div>
+              <div style={{ fontSize: 11, color: P.subtle, marginTop: 2 }}>Distance{route ? "" : " (straight line)"}</div>
             </div>
             <div>
               <div style={{ fontWeight: 800, fontSize: 20 }}>{route ? fmtMin(route.durationMin) : "—"}</div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>Drive time</div>
+              <div style={{ fontSize: 11, color: P.subtle, marginTop: 2 }}>Drive time</div>
             </div>
-            {summary && total > 0 && (
+            {sumData && total > 0 && (
               <div>
-                <div style={{ fontWeight: 800, fontSize: 20 }}><span style={{ color: "#f59e0b" }}>★</span> {Number(summary.avg_rating).toFixed(1)}</div>
-                <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>{total} review{total === 1 ? "" : "s"}</div>
+                <div style={{ fontWeight: 800, fontSize: 20 }}><span style={{ color: "#f59e0b" }}>★</span> {Number(sumData.avg_rating).toFixed(1)}</div>
+                <div style={{ fontSize: 11, color: P.subtle, marginTop: 2 }}>{total} review{total === 1 ? "" : "s"}</div>
               </div>
             )}
           </div>
         </div>
 
-        <div style={{ position: "relative", zIndex: 1, background: "#fff", borderRadius: "26px 26px 0 0", marginTop: -24, padding: "26px 18px 24px", minHeight: 300 }}>
+        <div style={{ position: "relative", zIndex: 1, background: P.sheet, borderRadius: "26px 26px 0 0", marginTop: -24, padding: "26px 18px 24px", minHeight: 300 }}>
           <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 14 }}>Overview</div>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-            <div style={{ width: 40, height: 40, borderRadius: "50%", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>📍</div>
+            <div style={{ width: 40, height: 40, borderRadius: "50%", background: P.tile, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>📍</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: 14 }}>{s.address || s.name}</div>
-              <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{s.city || "Ghana"}</div>
+              <div style={{ fontSize: 12, color: P.muted, marginTop: 2 }}>{s.city || "Ghana"}</div>
             </div>
             <span style={{ fontSize: 12, fontWeight: 700, color: statusColor(status), background: `${statusColor(status)}14`, borderRadius: 20, padding: "5px 12px" }}>● {status}</span>
           </div>
@@ -276,13 +323,13 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
 
           <div style={{ fontWeight: 800, fontSize: 15, margin: "22px 0 10px" }}>Connectors</div>
           {connectors.length === 0 ? (
-            <div style={{ background: "#f8fafc", borderRadius: 14, padding: "12px 14px", fontSize: 12, color: "#64748b" }}>Connector details aren't listed for this station yet.</div>
+            <div style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", fontSize: 12, color: P.muted }}>Connector details aren't listed for this station yet.</div>
           ) : connectors.map((c) => (
-            <div key={c.key} style={{ background: "#f8fafc", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }} dangerouslySetInnerHTML={{ __html: boltSvg(BLUE) }} />
+            <div key={c.key} style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: P.sheet, display: "flex", alignItems: "center", justifyContent: "center" }} dangerouslySetInnerHTML={{ __html: boltSvg(BLUE) }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>{c.type}</div>
-                <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{c.kw ? `${c.kw} kW` : "Power not listed"}</div>
+                <div style={{ fontSize: 11, color: P.muted, marginTop: 2 }}>{c.kw ? `${c.kw} kW` : "Power not listed"}</div>
               </div>
               {c.state && <span style={{ fontSize: 11, fontWeight: 700, color: c.state === "Available" ? "#16a34a" : c.state === "Busy" ? "#dc2626" : "#64748b" }}>● {c.state}</span>}
             </div>
@@ -291,57 +338,75 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           <div style={{ fontWeight: 800, fontSize: 15, margin: "22px 0 10px" }}>Amenities</div>
           {info && info.amenities.length > 0 ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {info.amenities.map((a) => <span key={a} style={{ background: "#f1f5f9", borderRadius: 20, padding: "8px 14px", fontSize: 12, fontWeight: 600 }}>{AMENITY_LABELS[a] || a}</span>)}
+              {info.amenities.map((a) => <span key={a} style={{ background: P.tile, borderRadius: 20, padding: "8px 14px", fontSize: 12, fontWeight: 600 }}>{AMENITY_LABELS[a] || a}</span>)}
             </div>
-          ) : <div style={{ fontSize: 12, color: "#94a3b8" }}>{loading ? "Loading…" : "No amenities listed for this station yet."}</div>}
+          ) : <div style={{ fontSize: 12, color: P.subtle }}>{loading ? "Loading…" : "No amenities listed for this station yet."}</div>}
 
           <div style={{ fontWeight: 800, fontSize: 15, margin: "22px 0 10px" }}>Reviews</div>
           {info && !info.reviewsAvailable ? (
-            <div style={{ background: "#f8fafc", borderRadius: 14, padding: "12px 14px", fontSize: 12, color: "#64748b" }}>Reviews aren't available yet.</div>
+            <div style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", fontSize: 12, color: P.muted }}>Reviews aren't available yet.</div>
           ) : (
             <>
-              {summary && total > 0 && (
-                <div style={{ background: "#f8fafc", borderRadius: 16, padding: 16, marginBottom: 12, display: "flex", alignItems: "center", gap: 16 }}>
-                  <div style={{ fontWeight: 800, fontSize: 34, lineHeight: 1 }}>{Number(summary.avg_rating).toFixed(1)}</div>
+              {sumData && total > 0 && (
+                <div style={{ background: P.tile2, borderRadius: 16, padding: 16, marginBottom: 12, display: "flex", alignItems: "center", gap: 16 }}>
+                  <div style={{ fontWeight: 800, fontSize: 34, lineHeight: 1 }}>{Number(sumData.avg_rating).toFixed(1)}</div>
                   <div>
-                    <Stars value={Number(summary.avg_rating)} size={14} />
-                    <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{total} review{total === 1 ? "" : "s"}</div>
+                    <Stars value={Number(sumData.avg_rating)} size={14} />
+                    <div style={{ fontSize: 11, color: P.muted, marginTop: 4 }}>{total} review{total === 1 ? "" : "s"}</div>
                   </div>
                 </div>
               )}
-              {info && info.reviews.length === 0 && !loading && <div style={{ fontSize: 12, color: "#94a3b8" }}>No reviews yet.</div>}
+              {info && info.reviews.length === 0 && !loading && <div style={{ fontSize: 12, color: P.subtle }}>No reviews yet.</div>}
               {(info?.reviews || []).map((r) => (
-                <div key={r.id} style={{ background: "#f8fafc", borderRadius: 16, padding: "12px 14px", marginBottom: 8 }}>
+                <div key={r.id} style={{ background: P.tile2, borderRadius: 16, padding: "12px 14px", marginBottom: 8 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: "50%", background: `${BLUE}1a`, color: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 12 }}>{(r.author_name || "E").slice(0, 1).toUpperCase()}</div>
+                    <div style={{ width: 32, height: 32, borderRadius: "50%", background: `${BLUE}1a`, color: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 12 }}>E</div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{r.author_name || "EcoCharge driver"}</div>
-                      <div style={{ fontSize: 10, color: "#94a3b8" }}>{timeAgo(r.created_at)}</div>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{r.user_id === userId ? "You" : "EcoCharge driver"}</div>
+                      <div style={{ fontSize: 10, color: P.subtle }}>{timeAgo(r.created_at)}</div>
                     </div>
                     <Stars value={r.rating} size={12} />
                   </div>
-                  {r.comment && <div style={{ fontSize: 12, color: "#334155", lineHeight: 1.6, marginTop: 8 }}>{r.comment}</div>}
+                  {r.comment && <div style={{ fontSize: 12, color: P.body, lineHeight: 1.6, marginTop: 8 }}>{r.comment}</div>}
                 </div>
               ))}
+              <div style={{ fontWeight: 700, fontSize: 14, margin: "16px 0 8px" }}>{info?.reviews.some((r) => r.user_id === userId) ? "Your review" : "Rate this station"}</div>
+              {userId ? (
+                <div style={{ background: P.tile2, borderRadius: 16, padding: 14 }}>
+                  <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button key={n} onClick={() => setMyRating(n)} aria-label={`${n} star`} style={{ background: "none", border: "none", fontSize: 28, cursor: "pointer", padding: 0, color: n <= myRating ? "#f59e0b" : P.track }}>★</button>
+                    ))}
+                  </div>
+                  <textarea value={myComment} onChange={(e) => setMyComment(e.target.value)} maxLength={500} rows={3} placeholder="How did charging go? (optional)"
+                    style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${P.border}`, borderRadius: 12, padding: 10, fontSize: 16, fontFamily: "inherit", resize: "none", background: P.sheet, color: P.text }} />
+                  <div style={{ display: "flex", gap: 10, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+                    <button onClick={submitReview} disabled={busy} style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 20, padding: "10px 22px", fontWeight: 800, fontSize: 13, cursor: "pointer", opacity: busy ? 0.7 : 1 }}>{busy ? "Saving…" : "Submit"}</button>
+                    {info?.reviews.some((r) => r.user_id === userId) && <button onClick={deleteReview} disabled={busy} style={{ background: "none", border: "none", color: "#dc2626", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Delete</button>}
+                  </div>
+                  {msg && <div style={{ fontSize: 12, color: P.muted, marginTop: 10, lineHeight: 1.5 }}>{msg}</div>}
+                  <div style={{ fontSize: 10, color: P.subtle, marginTop: 8 }}>Reviews are open to drivers who have completed a charge at this station.</div>
+                </div>
+              ) : <div style={{ fontSize: 12, color: P.subtle }}>Sign in to leave a review.</div>}
             </>
           )}
           <div style={{ height: 24 }} />
         </div>
       </div>
 
-      <div style={{ background: "#fff", borderTop: "1px solid #e2e8f0", padding: "12px 18px calc(14px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ background: P.sheet, borderTop: `1px solid ${P.border}`, padding: "12px 18px calc(14px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           {price ? (
-            <div style={{ fontWeight: 800, fontSize: 20 }}>{fmtGHS(price)}<span style={{ fontSize: 12, fontWeight: 500, color: "#64748b" }}> /kWh</span></div>
+            <div style={{ fontWeight: 800, fontSize: 20 }}>{fmtGHS(price)}<span style={{ fontSize: 12, fontWeight: 500, color: P.muted }}> /kWh</span></div>
           ) : (
             <div>
-              <div style={{ fontSize: 11, color: "#64748b" }}>Price per kWh</div>
-              <div style={{ fontWeight: 800, fontSize: 15, color: "#475569" }}>Not listed</div>
+              <div style={{ fontSize: 11, color: P.muted }}>Price per kWh</div>
+              <div style={{ fontWeight: 800, fontSize: 15, color: P.body }}>Not listed</div>
             </div>
           )}
         </div>
         <button onClick={() => onReserve && onReserve({ station: s, vehicle })}
-          style={{ background: "#f1f5f9", color: INK, border: "none", borderRadius: 30, padding: "13px 18px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
+          style={{ background: P.tile, color: P.text, border: "none", borderRadius: 30, padding: "13px 18px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
           Reserve
         </button>
         <a href={navUrl} target="_blank" rel="noopener noreferrer"
@@ -355,7 +420,9 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
 }
 
 // ── MAIN SCREEN ────────────────────────────────────────────────
-export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE_ANON, onReserve, onBack, onPlanTrip, bottomOffset = 0 }) {
+export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPABASE_ANON, onReserve, onBack, onPlanTrip, bottomOffset = 0 }) {
+  const dark = isDarkTheme(T);
+  const P = makePalette(dark);
   const ctx = useMemo(() => ({ SUPABASE_URL, SUPABASE_ANON, getToken }), [SUPABASE_URL, SUPABASE_ANON, getToken]);
   const rget = async (path) => {
     try {
@@ -490,7 +557,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
       const L = window.L;
       const map = L.map(mapEl.current, { attributionControl: false, zoomControl: false, zoomSnap: 0.25 });
       const tiles = L.tileLayer(MAP_TILE_URL, { maxZoom: 19 }).addTo(map);
-      if (tiles.getContainer && tiles.getContainer()) tiles.getContainer().style.filter = MAP_TILE_FILTER;
+      if (tiles.getContainer && tiles.getContainer()) tiles.getContainer().style.filter = tileFilterFor(isDarkTheme(T));
       L.control.attribution({ position: "bottomleft", prefix: false }).addAttribution("© OpenStreetMap contributors").addTo(map);
       routeLayer.current = L.layerGroup().addTo(map);
       pinLayer.current = L.layerGroup().addTo(map);
@@ -501,6 +568,15 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
     });
     return () => { cancelled = true; if (mapInst.current) { mapInst.current.remove(); mapInst.current = null; } };
   }, []);
+
+  // follow dark / light mode on the map tiles
+  useEffect(() => {
+    const L = window.L;
+    if (!mapReady || !L || !mapInst.current) return;
+    mapInst.current.eachLayer((layer) => {
+      if (layer instanceof L.TileLayer && layer.getContainer && layer.getContainer()) layer.getContainer().style.filter = tileFilterFor(dark);
+    });
+  }, [mapReady, dark]);
 
   // 5) the car (driver's position)
   useEffect(() => {
@@ -596,31 +672,31 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
   const detailStation = detail ? near.find((s) => s.id === detail) || (stations || []).find((s) => s.id === detail) : null;
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%", background: "#e5e7eb", overflow: "hidden" }}>
+    <div style={{ position: "relative", width: "100%", height: "100%", background: P.mapBg, overflow: "hidden" }}>
       <div ref={mapEl} style={{ position: "absolute", inset: 0 }} />
 
       <div style={{ position: "absolute", left: 12, top: topY, zIndex: 1000 }}>
         <button onClick={onBack}
-          style={{ display: "flex", alignItems: "center", gap: 10, background: "#fff", border: "none", borderRadius: 24, padding: "11px 18px 11px 14px", fontSize: 14, fontWeight: 700, color: INK, boxShadow: "0 4px 14px rgba(0,0,0,0.22)", cursor: "pointer" }}>
+          style={{ display: "flex", alignItems: "center", gap: 10, background: P.sheet, border: "none", borderRadius: 24, padding: "11px 18px 11px 14px", fontSize: 14, fontWeight: 700, color: P.text, boxShadow: "0 4px 14px rgba(0,0,0,0.22)", cursor: "pointer" }}>
           <span style={{ fontSize: 16 }}>←</span> Nearest chargers
         </button>
       </div>
 
       <div style={{ position: "absolute", right: 12, top: topY, zIndex: 1000, display: "flex", flexDirection: "column", gap: 10 }}>
         {onPlanTrip && (
-          <IconBtn label="Plan a trip" onClick={onPlanTrip}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" /><path d="M8.5 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" /></svg>
+          <IconBtn P={P} label="Plan a trip" onClick={onPlanTrip}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={P.text} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" /><path d="M8.5 19H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" /></svg>
           </IconBtn>
         )}
-        <IconBtn label="Zoom in" onClick={() => mapInst.current && mapInst.current.zoomIn()}>+</IconBtn>
-        <IconBtn label="Zoom out" onClick={() => mapInst.current && mapInst.current.zoomOut()}>−</IconBtn>
-        <IconBtn label="Centre on me" onClick={recenter}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+        <IconBtn P={P} label="Zoom in" onClick={() => mapInst.current && mapInst.current.zoomIn()}>+</IconBtn>
+        <IconBtn P={P} label="Zoom out" onClick={() => mapInst.current && mapInst.current.zoomOut()}>−</IconBtn>
+        <IconBtn P={P} label="Centre on me" onClick={recenter}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={P.text} strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
         </IconBtn>
       </div>
 
       {(locError || stations === null || (stations && stations.length === 0)) && (
-        <div style={{ position: "absolute", left: 12, right: 12, top: `calc(72px + env(safe-area-inset-top, 0px))`, zIndex: 1000, background: "#fff", borderRadius: 16, padding: "12px 14px", fontSize: 12, color: "#334155", boxShadow: "0 4px 14px rgba(0,0,0,0.2)", lineHeight: 1.6 }}>
+        <div style={{ position: "absolute", left: 12, right: 12, top: `calc(72px + env(safe-area-inset-top, 0px))`, zIndex: 1000, background: P.sheet, borderRadius: 16, padding: "12px 14px", fontSize: 12, color: P.body, boxShadow: "0 4px 14px rgba(0,0,0,0.2)", lineHeight: 1.6 }}>
           {stations === null ? "Loading chargers…" : stations.length === 0 ? "No stations with a location are listed yet." : locError}
         </div>
       )}
@@ -646,7 +722,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
             const active = s.id === selectedId;
             return (
               <div key={s.id} data-stop={s.id} onClick={() => { chooseStation(s.id, false); setDetail(s.id); }}
-                style={{ flex: "0 0 88%", scrollSnapAlign: "center", background: "#fff", borderRadius: 22, padding: 12, boxShadow: "0 10px 28px rgba(0,0,0,0.28)", cursor: "pointer", border: active ? `2px solid ${BLUE}` : "2px solid transparent", boxSizing: "border-box" }}>
+                style={{ flex: "0 0 88%", scrollSnapAlign: "center", background: P.sheet, borderRadius: 22, padding: 12, boxShadow: "0 10px 28px rgba(0,0,0,0.28)", cursor: "pointer", border: active ? `2px solid ${BLUE}` : "2px solid transparent", boxSizing: "border-box" }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div style={{ width: 84, height: 68, borderRadius: 14, overflow: "hidden", background: `${BLUE}14`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {s.photo_url
@@ -654,25 +730,25 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
                       : <span dangerouslySetInnerHTML={{ __html: boltSvg(BLUE).replace('width="18" height="18"', 'width="30" height="30"') }} />}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 800, fontSize: 15, color: INK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
-                    <div style={{ fontSize: 12, marginTop: 4, color: "#475569" }}>
+                    <div style={{ fontWeight: 800, fontSize: 15, color: P.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
+                    <div style={{ fontSize: 12, marginTop: 4, color: P.body }}>
                       <span style={{ color: BLUE, fontWeight: 700 }}>{price ? `${fmtGHS(price)}/kWh` : "Price not listed"}</span>
                       {plugs ? ` · ${plugs.open}/${plugs.total} plugs` : ""}
                     </div>
-                    <div style={{ fontSize: 12, marginTop: 3, color: "#64748b" }}>
+                    <div style={{ fontSize: 12, marginTop: 3, color: P.muted }}>
                       {rc > 0 && <><span style={{ color: "#f59e0b" }}>★</span> {Number(rt.avg_rating).toFixed(1)} · </>}
                       {route ? `${fmtMin(route.durationMin)} drive` : s.distanceKm != null ? `${fmtKm(s.distanceKm)} away` : s.city || ""}
                     </div>
                   </div>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, background: "#f1f5f9", borderRadius: 16, padding: "8px 8px 8px 12px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, background: P.tile, borderRadius: 16, padding: "8px 8px 8px 12px" }}>
                   <span style={{ fontSize: 14 }}>📍</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 10, color: "#94a3b8" }}>Location</div>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: INK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.address || s.city || s.name}</div>
+                    <div style={{ fontSize: 10, color: P.subtle }}>Location</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: P.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.address || s.city || s.name}</div>
                   </div>
                   <button onClick={(e) => { e.stopPropagation(); onReserve && onReserve({ station: s, vehicle }); }} aria-label="Reserve"
-                    style={{ width: 40, height: 40, borderRadius: "50%", background: "#fff", border: "none", cursor: "pointer", fontSize: 16, boxShadow: "0 2px 8px rgba(0,0,0,0.12)" }}>📅</button>
+                    style={{ width: 40, height: 40, borderRadius: "50%", background: P.sheet, border: "none", cursor: "pointer", fontSize: 16, boxShadow: "0 2px 8px rgba(0,0,0,0.12)" }}>📅</button>
                   <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} target="_blank" rel="noopener noreferrer" aria-label="Directions" onClick={(e) => e.stopPropagation()}
                     style={{ width: 40, height: 40, borderRadius: "50%", background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z" /></svg>
@@ -687,7 +763,7 @@ export default function NearestChargers({ user, getToken, SUPABASE_URL, SUPABASE
 
       {detailStation && (
         <StationSheet
-          s={detailStation} rows={chargers[detailStation.id] || []} summary={ratings[String(detailStation.id)] || null}
+          P={P} userId={user?.id || null} s={detailStation} rows={chargers[detailStation.id] || []} summary={ratings[String(detailStation.id)] || null}
           route={routes[detailStation.id] || null} distanceKm={detailStation.distanceKm}
           battery={battery} vehicle={vehicle} ctx={ctx} onReserve={onReserve} onClose={() => setDetail(null)}
         />
