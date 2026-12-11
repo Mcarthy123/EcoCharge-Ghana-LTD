@@ -27,6 +27,19 @@ const DEFAULT_CENTER = [7.95, -1.03]; // middle of Ghana, used until we know whe
 // Key-free OpenStreetMap tiles by default (same setting as the AI Route Planner).
 const MAP_TILE_URL = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
+// Every amenity a station can offer. A station that lists its amenities shows all of
+// these: the ones it has are normal, the ones it does not have are crossed out.
+const AMENITY_OPTIONS = [
+  { key: "wifi", label: "Free Wi-Fi", icon: "fa-wifi" },
+  { key: "cafe", label: "Café", icon: "fa-mug-hot" },
+  { key: "food", label: "Food", icon: "fa-utensils" },
+  { key: "shop", label: "Shop", icon: "fa-bag-shopping" },
+  { key: "restroom", label: "Restroom", icon: "fa-restroom" },
+  { key: "security", label: "24/7 Security", icon: "fa-shield-halved" },
+  { key: "parking", label: "Parking", icon: "fa-square-parking" },
+  { key: "lounge", label: "Waiting lounge", icon: "fa-couch" },
+];
+
 const AMENITY_LABELS = {
   wifi: "Free Wi-Fi", cafe: "Café", shop: "Shop", restroom: "Restroom", security: "24/7 Security",
   parking: "Parking", solar: "Solar powered", lounge: "Waiting lounge", food: "Food",
@@ -152,6 +165,16 @@ const plugInfo = (s, rows) => {
   return null;
 };
 const statusColor = (st) => (st === "Available" ? "#16a34a" : st === "Busy" ? "#dc2626" : "#64748b");
+
+const AmenityChip = ({ icon, label, on, P }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: 8, background: on ? P.tile : "transparent", border: `1px solid ${on ? P.tile : P.border}`, borderRadius: 20, padding: "8px 14px", opacity: on ? 1 : 0.75 }}>
+    <span style={{ position: "relative", width: 20, height: 18, display: "inline-flex", alignItems: "center", justifyContent: "center", color: on ? BLUE : P.subtle }}>
+      <i className={`fas ${icon}`} style={{ fontSize: 14 }} />
+      {!on && <span style={{ position: "absolute", left: -2, right: -2, top: "50%", height: 2, marginTop: -1, background: "#dc2626", transform: "rotate(-40deg)", borderRadius: 1 }} />}
+    </span>
+    <span style={{ fontSize: 12, fontWeight: 600, color: on ? P.text : P.subtle, textDecoration: on ? "none" : "line-through" }}>{label}</span>
+  </div>
+);
 
 const Stars = ({ value, size = 13 }) => (
   <span style={{ color: "#f59e0b", fontSize: size, letterSpacing: 1 }}>
@@ -336,11 +359,20 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           ))}
 
           <div style={{ fontWeight: 800, fontSize: 15, margin: "22px 0 10px" }}>Amenities</div>
-          {info && info.amenities.length > 0 ? (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {info.amenities.map((a) => <span key={a} style={{ background: P.tile, borderRadius: 20, padding: "8px 14px", fontSize: 12, fontWeight: 600 }}>{AMENITY_LABELS[a] || a}</span>)}
-            </div>
-          ) : <div style={{ fontSize: 12, color: P.subtle }}>{loading ? "Loading…" : "No amenities listed for this station yet."}</div>}
+          {(() => {
+            const have = (info && info.amenities) || [];
+            const listed = !!s.amenities_listed || have.length > 0;
+            if (loading) return <div style={{ fontSize: 12, color: P.subtle }}>Loading…</div>;
+            if (!listed) return <div style={{ fontSize: 12, color: P.subtle }}>The owner hasn't listed this station's amenities yet.</div>;
+            const known = AMENITY_OPTIONS.map((a) => a.key);
+            const extra = have.filter((k) => !known.includes(k));
+            return (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {AMENITY_OPTIONS.map((a) => <AmenityChip key={a.key} icon={a.icon} label={a.label} on={have.includes(a.key)} P={P} />)}
+                {extra.map((k) => <AmenityChip key={k} icon="fa-circle-check" label={AMENITY_LABELS[k] || k} on P={P} />)}
+              </div>
+            );
+          })()}
 
           <div style={{ fontWeight: 800, fontSize: 15, margin: "22px 0 10px" }}>Reviews</div>
           {info && !info.reviewsAvailable ? (
