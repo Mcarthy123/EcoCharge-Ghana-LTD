@@ -166,6 +166,30 @@ const plugInfo = (s, rows) => {
 };
 const statusColor = (st) => (st === "Available" ? "#16a34a" : st === "Busy" ? "#dc2626" : "#64748b");
 
+// What each connector type is, in plain words. General facts, not station-specific claims.
+const CONNECTOR_INFO = {
+  type2: { name: "Type 2", about: "AC charging connector, common on many electric cars and motorbikes. Good for charging while you park for a while." },
+  ccs2: { name: "CCS2", about: "Combined connector for DC fast charging, found on many newer electric cars. Built for quicker top-ups." },
+  chademo: { name: "CHAdeMO", about: "DC fast-charging connector used by some cars, for example older Nissan Leaf models." },
+  gbt: { name: "GB/T", about: "Chinese standard connector, used by many vehicles made in China." },
+};
+const connectorKey = (t) => {
+  const x = String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!x) return null;
+  if (x.includes("ccs")) return "ccs2";
+  if (x.includes("type2") || x.includes("mennekes")) return "type2";
+  if (x.includes("chademo")) return "chademo";
+  if (x.includes("gb")) return "gbt";
+  return null;
+};
+const fmtAgo = (iso) => {
+  if (!iso) return null;
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+};
+
 const AmenityChip = ({ icon, label, on, P }) => (
   <div style={{ display: "flex", alignItems: "center", gap: 8, background: on ? P.tile : "transparent", border: `1px solid ${on ? P.tile : P.border}`, borderRadius: 20, padding: "8px 14px", opacity: on ? 1 : 0.75 }}>
     <span style={{ position: "relative", width: 20, height: 18, display: "inline-flex", alignItems: "center", justifyContent: "center", color: on ? BLUE : P.subtle }}>
@@ -197,31 +221,41 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
   const [myComment, setMyComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [conn, setConn] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const authHeaders = () => ({ apikey: ctx.SUPABASE_ANON, Authorization: `Bearer ${(ctx.getToken && ctx.getToken()) || ctx.SUPABASE_ANON}` });
 
   const get = async (path) => {
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = setTimeout(() => { if (ctl) ctl.abort(); }, 9000);
     try {
-      const r = await fetch(`${ctx.SUPABASE_URL}/rest/v1/${path}`, { headers: authHeaders() });
+      const r = await fetch(`${ctx.SUPABASE_URL}/rest/v1/${path}`, { headers: authHeaders(), signal: ctl ? ctl.signal : undefined });
       return r.ok ? await r.json() : null;
-    } catch (e) { return null; }
+    } catch (e) { return null; } finally { clearTimeout(timer); }
   };
   const load = async () => {
-    const sid = encodeURIComponent(s.id);
-    const [reviews, amenities, sum] = await Promise.all([
-      get(`station_reviews?station_id=eq.${sid}&order=created_at.desc&limit=10&select=id,user_id,rating,comment,created_at`),
-      get(`station_amenities?station_id=eq.${sid}&select=amenity`),
-      get(`station_rating_summary?station_id=eq.${sid}`),
-    ]);
-    const list = Array.isArray(reviews) ? reviews : [];
-    setInfo({
-      reviewsAvailable: Array.isArray(reviews),
-      reviews: list,
-      amenities: Array.isArray(amenities) ? amenities.map((a) => a.amenity) : [],
-      summary: Array.isArray(sum) && sum[0] ? sum[0] : null,
-    });
-    const mine = userId ? list.find((r) => r.user_id === userId) : null;
-    if (mine) { setMyRating(mine.rating); setMyComment(mine.comment || ""); }
-    setLoading(false);
+    setLoadError(false);
+    try {
+      const sid = encodeURIComponent(s.id);
+      const [reviews, amenities, sum] = await Promise.all([
+        get(`station_reviews?station_id=eq.${sid}&order=created_at.desc&limit=10&select=id,user_id,rating,comment,created_at`),
+        get(`station_amenities?station_id=eq.${sid}&select=amenity`),
+        get(`station_rating_summary?station_id=eq.${sid}`),
+      ]);
+      if (reviews === null && amenities === null && sum === null) setLoadError(true);
+      const list = Array.isArray(reviews) ? reviews : [];
+      setInfo({
+        reviewsAvailable: Array.isArray(reviews),
+        reviews: list,
+        amenities: Array.isArray(amenities) ? amenities.map((a) => a.amenity) : [],
+        amenitiesOk: Array.isArray(amenities),
+        summary: Array.isArray(sum) && sum[0] ? sum[0] : null,
+      });
+      const mine = userId ? list.find((r) => r.user_id === userId) : null;
+      if (mine) { setMyRating(mine.rating); setMyComment(mine.comment || ""); }
+    } finally {
+      setLoading(false);
+    }
   };
   useEffect(() => { setMsg(""); load(); }, [s.id]);
 
@@ -273,6 +307,8 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
       type: c.connector_type || c.connector || c.plug_type || c.socket_type || "Connector type not listed",
       kw: c.power_kw || c.max_power_kw || null,
       state,
+      lastSeen: c.last_heartbeat || c.last_status_update || null,
+      online: c.online,
     };
   });
 
@@ -348,13 +384,14 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           {connectors.length === 0 ? (
             <div style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", fontSize: 12, color: P.muted }}>Connector details aren't listed for this station yet.</div>
           ) : connectors.map((c) => (
-            <div key={c.key} style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+            <div key={c.key} onClick={() => setConn(c)} role="button" style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: P.sheet, display: "flex", alignItems: "center", justifyContent: "center" }} dangerouslySetInnerHTML={{ __html: boltSvg(BLUE) }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>{c.type}</div>
                 <div style={{ fontSize: 11, color: P.muted, marginTop: 2 }}>{c.kw ? `${c.kw} kW` : "Power not listed"}</div>
               </div>
               {c.state && <span style={{ fontSize: 11, fontWeight: 700, color: c.state === "Available" ? "#16a34a" : c.state === "Busy" ? "#dc2626" : "#64748b" }}>● {c.state}</span>}
+              <span style={{ color: P.subtle, fontSize: 18, marginLeft: 2 }}>›</span>
             </div>
           ))}
 
@@ -363,6 +400,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
             const have = (info && info.amenities) || [];
             const listed = !!s.amenities_listed || have.length > 0;
             if (loading) return <div style={{ fontSize: 12, color: P.subtle }}>Loading…</div>;
+            if (loadError || (info && info.amenitiesOk === false)) return <div onClick={() => { setLoading(true); load(); }} style={{ fontSize: 12, color: BLUE, fontWeight: 700, cursor: "pointer" }}>Couldn't load amenities. Tap to try again.</div>;
             if (!listed) return <div style={{ fontSize: 12, color: P.subtle }}>The owner hasn't listed this station's amenities yet.</div>;
             const known = AMENITY_OPTIONS.map((a) => a.key);
             const extra = have.filter((k) => !known.includes(k));
@@ -446,6 +484,50 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           Directions <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z" /></svg>
         </a>
       </div>
+
+      {conn && (() => {
+        const key = connectorKey(conn.type);
+        const info2 = key ? CONNECTOR_INFO[key] : null;
+        const carKey = connectorKey(vehicle?.connector_type);
+        const compat = !vehicle ? { tone: "muted", text: "Add your vehicle to check that this connector fits your car." }
+          : !carKey ? { tone: "muted", text: `We don't know which connector ${vehicle.nickname || "your vehicle"} uses. Add it in My Vehicles to check.` }
+          : !key ? { tone: "muted", text: "This station hasn't listed its connector type yet." }
+          : carKey === key ? { tone: "good", text: `Fits your ${vehicle.nickname || "vehicle"}.` }
+          : { tone: "bad", text: `Does not fit your ${vehicle.nickname || "vehicle"}, which uses ${CONNECTOR_INFO[carKey].name}.` };
+        const toneColor = compat.tone === "good" ? "#16a34a" : compat.tone === "bad" ? "#dc2626" : P.muted;
+        const stateText = conn.state === "Available" ? "Free to use now."
+          : conn.state === "Busy" ? "In use right now."
+          : conn.state === "Unavailable" ? `Not available. It is offline or not connected${conn.lastSeen ? `, last seen ${fmtAgo(conn.lastSeen)}` : ""}.`
+          : "Status unknown.";
+        return (
+          <div onClick={() => setConn(null)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 10, display: "flex", alignItems: "flex-end" }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", background: P.sheet, borderRadius: "24px 24px 0 0", padding: "20px 20px calc(24px + env(safe-area-inset-bottom, 0px))", color: P.text }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+                <div style={{ width: 44, height: 44, borderRadius: 14, background: P.tile, display: "flex", alignItems: "center", justifyContent: "center" }} dangerouslySetInnerHTML={{ __html: boltSvg(BLUE).replace('width="18" height="18"', 'width="26" height="26"') }} />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 800, fontSize: 18 }}>{info2 ? info2.name : conn.type}</div>
+                  <div style={{ fontSize: 12, color: P.muted, marginTop: 2 }}>{conn.kw ? `${conn.kw} kW` : "Power not listed"}</div>
+                </div>
+                <button onClick={() => setConn(null)} style={{ background: P.tile, border: "none", borderRadius: 20, padding: "7px 14px", fontWeight: 700, fontSize: 12, color: P.text, cursor: "pointer" }}>Close</button>
+              </div>
+              <div style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", marginBottom: 10 }}>
+                <div style={{ fontSize: 11, color: P.subtle, marginBottom: 4 }}>Status</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: conn.state === "Available" ? "#16a34a" : conn.state === "Busy" ? "#dc2626" : P.muted }}>● {conn.state || "Unknown"}</div>
+                <div style={{ fontSize: 12, color: P.body, marginTop: 4, lineHeight: 1.6 }}>{stateText}</div>
+              </div>
+              <div style={{ background: P.tile2, borderRadius: 14, padding: "12px 14px", marginBottom: 10 }}>
+                <div style={{ fontSize: 11, color: P.subtle, marginBottom: 4 }}>Does it fit your car?</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: toneColor, lineHeight: 1.5 }}>{compat.tone === "good" ? "✓ " : compat.tone === "bad" ? "✕ " : ""}{compat.text}</div>
+              </div>
+              {info2 && (
+                <div style={{ fontSize: 12, color: P.body, lineHeight: 1.7 }}>
+                  <strong style={{ color: P.text }}>About {info2.name}:</strong> {info2.about}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>,
     document.body
   );
