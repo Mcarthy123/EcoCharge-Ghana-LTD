@@ -138,6 +138,20 @@ const getRoute = async (from, to) => {
 const boltSvg = (fill) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="10" height="16" rx="2"/><rect x="6.3" y="5.4" width="5.4" height="4" rx="0.8" fill="${fill}" fill-opacity="0.28" stroke="none"/><path d="M9.6 11.3 8.6 14h1.6l-.6 2.6 2-3.1h-1.6z" fill="${fill}" stroke="none"/><path d="M2.5 21h13"/><path d="M14 9h2.2a2 2 0 0 1 2 2v5.3a1.6 1.6 0 0 0 3.2 0V9.2"/><rect x="20" y="5.6" width="2.8" height="3.6" rx="0.8" fill="${fill}" stroke="none"/></svg>`;
 const carSvg = `<svg width="44" height="22" viewBox="0 0 44 22"><ellipse cx="22" cy="20" rx="18" ry="2" fill="rgba(0,0,0,0.25)"/><path d="M3 15c0-3 1-4 4-5l5-4c1-1 3-2 5-2h8c3 0 5 1 7 3l5 2c3 1 4 2 4 5v2c0 1-1 2-2 2H5c-1 0-2-1-2-2z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/><path d="M14 9l4-3h6c2 0 3 1 5 3z" fill="#334155"/><circle cx="12" cy="18" r="3" fill="#1e293b"/><circle cx="32" cy="18" r="3" fill="#1e293b"/></svg>`;
 
+// Clean outlined icons (they replace the red pin and calendar emoji).
+const PinIcon = ({ color = "#64748b", size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+    <path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 12 3.5 6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z" />
+    <circle cx="12" cy="10" r="2.4" />
+  </svg>
+);
+const CalendarIcon = ({ color = "#64748b", size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+    <path d="M8 3v4M16 3v4M3.5 10h17" />
+  </svg>
+);
+
 const chargerSummary = (rows) => {
   const prices = (rows || []).map((c) => Number(c.price_per_kwh || c.rate_per_kwh)).filter((n) => n > 0);
   const kws = (rows || []).map((c) => Number(c.power_kw || c.max_power_kw)).filter((n) => n > 0);
@@ -366,7 +380,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
         <div style={{ position: "relative", zIndex: 1, background: P.sheet, borderRadius: "26px 26px 0 0", marginTop: -24, padding: "26px 18px 24px", minHeight: 300 }}>
           <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 14 }}>Overview</div>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-            <div style={{ width: 40, height: 40, borderRadius: "50%", background: P.tile, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>📍</div>
+            <div style={{ width: 40, height: 40, borderRadius: "50%", background: P.tile, display: "flex", alignItems: "center", justifyContent: "center" }}><PinIcon color={P.muted} size={19} /></div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: 14 }}>{s.address || s.name}</div>
               <div style={{ fontSize: 12, color: P.muted, marginTop: 2 }}>{s.city || "Ghana"}</div>
@@ -649,19 +663,20 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
     if (near.length && !near.some((s) => s.id === selectedId)) setSelectedId(near[0].id);
   }, [nearKey]);
 
-  // ratings for the cards
+  // star ratings for the cards (loaded again when the details page closes,
+  // so a new review shows on the card straight away)
   useEffect(() => {
-    if (!near.length) return;
+    if (!near.length || detail) return;
     let off = false;
-    const list = near.map((s) => `"${String(s.id).replace(/"/g, "")}"`).join(",");
-    rget(`station_rating_summary?station_id=in.(${encodeURIComponent(list)})`).then((rows) => {
+    const list = near.map((s) => encodeURIComponent(s.id)).join(",");
+    rget(`station_rating_summary?station_id=in.(${list})`).then((rows) => {
       if (off) return;
       const out = {};
       (Array.isArray(rows) ? rows : []).forEach((r) => { out[String(r.station_id)] = r; });
       setRatings(out);
     });
     return () => { off = true; };
-  }, [nearKey]);
+  }, [nearKey, detail]);
 
   // 4) create the map once
   useEffect(() => {
@@ -820,7 +835,7 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
         {placeName && (
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
             <div style={{ background: INK, color: "#fff", borderRadius: 22, padding: "9px 16px", fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 8, maxWidth: "86%", boxShadow: "0 4px 14px rgba(0,0,0,0.3)" }}>
-              <span>📍</span><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{placeName}</span>
+              <PinIcon color="#ffffff" size={16} /><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{placeName}</span>
             </div>
           </div>
         )}
@@ -849,20 +864,25 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
                       <span style={{ color: BLUE, fontWeight: 700 }}>{price ? `${fmtGHS(price)}/kWh` : "Price not listed"}</span>
                       {plugs ? ` · ${plugs.open}/${plugs.total} plugs` : ""}
                     </div>
-                    <div style={{ fontSize: 12, marginTop: 3, color: P.muted }}>
-                      {rc > 0 && <><span style={{ color: "#f59e0b" }}>★</span> {Number(rt.avg_rating).toFixed(1)} · </>}
-                      {route ? `${fmtMin(route.durationMin)} drive` : s.distanceKm != null ? `${fmtKm(s.distanceKm)} away` : s.city || ""}
+                    <div style={{ fontSize: 12, marginTop: 3, color: P.muted, display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", overflow: "hidden" }}>
+                      {rc > 0
+                        ? <><span style={{ color: "#f59e0b", fontSize: 13 }}>★</span><span style={{ fontWeight: 700, color: P.body }}>{Number(rt.avg_rating).toFixed(1)}</span></>
+                        : <span>No reviews yet</span>}
+                      <span>·</span>
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{route ? `${fmtMin(route.durationMin)} drive` : s.distanceKm != null ? `${fmtKm(s.distanceKm)} away` : s.city || ""}</span>
                     </div>
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, background: P.tile, borderRadius: 16, padding: "8px 8px 8px 12px" }}>
-                  <span style={{ fontSize: 14 }}>📍</span>
+                  <PinIcon color={P.muted} size={18} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 10, color: P.subtle }}>Location</div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: P.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.address || s.city || s.name}</div>
                   </div>
                   <button onClick={(e) => { e.stopPropagation(); onReserve && onReserve({ station: s, vehicle }); }} aria-label="Reserve"
-                    style={{ width: 40, height: 40, borderRadius: "50%", background: P.sheet, border: "none", cursor: "pointer", fontSize: 16, boxShadow: "0 2px 8px rgba(0,0,0,0.12)" }}>📅</button>
+                    style={{ width: 40, height: 40, borderRadius: "50%", background: P.sheet, border: `1px solid ${P.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+                    <CalendarIcon color={P.muted} size={18} />
+                  </button>
                   <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} target="_blank" rel="noopener noreferrer" aria-label="Directions" onClick={(e) => e.stopPropagation()}
                     style={{ width: 40, height: 40, borderRadius: "50%", background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z" /></svg>
