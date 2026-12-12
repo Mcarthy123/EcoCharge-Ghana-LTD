@@ -49,9 +49,16 @@ const AMENITY_LABELS = {
 // ── THEME: follows the app's dark / light mode (T is the app's theme object) ──
 const isDarkTheme = (T) => {
   const c = String((T && T.bg) || "").replace("#", "");
-  if (c.length !== 6) return false;
-  const n = parseInt(c, 16);
-  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 110;
+  if (c.length === 6) {
+    const n = parseInt(c, 16);
+    if (!Number.isNaN(n)) return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 110;
+  }
+  // no theme passed in: look at the colour of the page behind this screen
+  try {
+    const m = String(getComputedStyle(document.body).backgroundColor).match(/\d+/g);
+    if (m && m.length >= 3) return (+m[0] * 0.299 + +m[1] * 0.587 + +m[2] * 0.114) < 110;
+  } catch (e) {}
+  return false;
 };
 const makePalette = (dark) => dark
   ? { dark: true, pageBg: "#0B0F14", sheet: "#111827", tile: "#1a1f2a", tile2: "#161c27", track: "#2a3040", border: "#222632", text: "#ffffff", body: "#cbd5e1", muted: "#9ca3af", subtle: "#6b7280", mapBg: "#0B0F14", headerBg: "#020617" }
