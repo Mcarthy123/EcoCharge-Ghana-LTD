@@ -4,6 +4,9 @@
 // battery, a "Find closest charging stations" card with a small map, and
 // quick actions. Modelled on the reference video's home screen.
 //
+// V5: the vehicle photo now covers the whole header, and the screen follows
+// the app's dark / light mode (pass the app theme in as the T prop).
+//
 // HONESTY NOTES:
 // - Battery is the level the driver set themselves (no EV in this app reports
 //   its battery over a network yet). The card says so.
@@ -20,7 +23,31 @@ const INK = "#0f172a";
 const BATTERY_KEY = "eco_ai_battery_state";
 
 const MAP_TILE_URL = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const MAP_TILE_FILTER = (import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : "grayscale(1) contrast(0.74) brightness(1.2)";
+const LIGHT_TILE_FILTER = "grayscale(1) contrast(0.74) brightness(1.2)";
+const DARK_TILE_FILTER = "invert(1) hue-rotate(180deg) grayscale(0.6) brightness(0.82) contrast(0.95)";
+const tileFilterFor = (dark) => ((import.meta.env && import.meta.env.VITE_MAP_TILE_URL) ? "none" : (dark ? DARK_TILE_FILTER : LIGHT_TILE_FILTER));
+
+// ── THEME: follows the app's dark / light mode (T is the app's theme object) ──
+const lumaOf = (hex) => {
+  const c = String(hex || "").replace("#", "");
+  if (c.length !== 6) return null;
+  const n = parseInt(c, 16);
+  if (Number.isNaN(n)) return null;
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114;
+};
+const detectDark = (T) => {
+  const fromTheme = lumaOf(T && T.bg);
+  if (fromTheme != null) return fromTheme < 110;
+  // no theme passed in: look at the colour of the page behind this screen
+  try {
+    const m = String(getComputedStyle(document.body).backgroundColor).match(/\d+/g);
+    if (m && m.length >= 3) return (+m[0] * 0.299 + +m[1] * 0.587 + +m[2] * 0.114) < 110;
+  } catch (e) {}
+  return false;
+};
+const makePalette = (dark) => dark
+  ? { dark: true, page: "#0B0F14", card: "#111827", cardShadow: "0 6px 22px rgba(0,0,0,0.45)", text: "#ffffff", muted: "#9ca3af", subtle: "#6b7280", track: "#2a3040", border: "#222632", chip: "#1a1f2a", iconBg: "rgba(37,99,235,0.22)", sheetBg: "#111827", nav: "#111827", navIdle: "#6b7280", blueText: "#60a5fa" }
+  : { dark: false, page: "#f1f5f9", card: "#ffffff", cardShadow: "0 6px 22px rgba(15,23,42,0.08)", text: INK, muted: "#64748b", subtle: "#94a3b8", track: "#e2e8f0", border: "#e2e8f0", chip: "#f1f5f9", iconBg: `${BLUE}14`, sheetBg: "#ffffff", nav: "#ffffff", navIdle: "#94a3b8", blueText: BLUE };
 
 const toRad = (d) => (d * Math.PI) / 180;
 const haversine = (lat1, lng1, lat2, lng2) => {
@@ -116,25 +143,28 @@ const saveBattery = (pct) => {
   return state;
 };
 
-function BatterySheet({ current, onClose, onSave }) {
+function BatterySheet({ current, onClose, onSave, P }) {
   const [pct, setPct] = useState(current);
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 5000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: "24px 24px 0 0", padding: "22px 20px calc(28px + env(safe-area-inset-bottom, 0px))", width: "100%", maxWidth: 480, color: INK }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: P.sheetBg, borderRadius: "24px 24px 0 0", padding: "22px 20px calc(28px + env(safe-area-inset-bottom, 0px))", width: "100%", maxWidth: 480, color: P.text }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ fontWeight: 800, fontSize: 17 }}>Battery level</div>
-          <button onClick={onClose} style={{ background: "#f1f5f9", border: "none", borderRadius: 20, padding: "6px 14px", fontWeight: 700, cursor: "pointer", color: INK }}>Close</button>
+          <button onClick={onClose} style={{ background: P.chip, border: "none", borderRadius: 20, padding: "6px 14px", fontWeight: 700, cursor: "pointer", color: P.text }}>Close</button>
         </div>
-        <div style={{ textAlign: "center", fontWeight: 900, fontSize: 44, color: BLUE, margin: "8px 0 14px" }}>{pct}%</div>
+        <div style={{ textAlign: "center", fontWeight: 900, fontSize: 44, color: P.blueText, margin: "8px 0 14px" }}>{pct}%</div>
         <input type="range" min={0} max={100} value={pct} onChange={(e) => setPct(parseInt(e.target.value))} style={{ width: "100%", accentColor: BLUE, marginBottom: 18 }} />
         <button onClick={() => onSave(pct)} style={{ width: "100%", background: BLUE, color: "#fff", border: "none", borderRadius: 30, padding: "15px", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>Save</button>
-        <div style={{ fontSize: 11, color: "#64748b", textAlign: "center", marginTop: 10 }}>Enter what your car's dashboard shows. EcoCharge can't read it from the car yet.</div>
+        <div style={{ fontSize: 11, color: P.muted, textAlign: "center", marginTop: 10 }}>Enter what your car's dashboard shows. EcoCharge can't read it from the car yet.</div>
       </div>
     </div>
   );
 }
 
-export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE_ANON, onFindChargers, onPlanTrip, onAssistant }) {
+export default function PlannerHome({ T, go, user, getToken, SUPABASE_URL, SUPABASE_ANON, onFindChargers, onPlanTrip, onAssistant }) {
+  const dark = detectDark(T);
+  const P = makePalette(dark);
+
   const rget = async (path) => {
     try {
       const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${(getToken && getToken()) || SUPABASE_ANON}` } });
@@ -150,6 +180,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
   const [battery, setBattery] = useState(loadBattery());
   const [showBattery, setShowBattery] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
   const mapEl = useRef(null);
   const mapInst = useRef(null);
@@ -191,6 +222,8 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
     return () => { off = true; };
   }, []);
 
+  useEffect(() => { setImgFailed(false); }, [vehicle?.image_url]);
+
   const nearbyList = useMemo(() => {
     if (!pos || !stations || !stations.length) return [];
     return stations
@@ -222,7 +255,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
       const L = window.L;
       const map = L.map(mapEl.current, { attributionControl: false, zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false, tap: false, zoomSnap: 0.25 });
       const tiles = L.tileLayer(MAP_TILE_URL, { maxZoom: 19 }).addTo(map);
-      if (tiles.getContainer && tiles.getContainer()) tiles.getContainer().style.filter = MAP_TILE_FILTER;
+      if (tiles.getContainer && tiles.getContainer()) tiles.getContainer().style.filter = tileFilterFor(detectDark(T));
       layer.current = L.layerGroup().addTo(map);
       map.setView([7.95, -1.03], 6);
       mapInst.current = map;
@@ -231,6 +264,15 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
     });
     return () => { cancelled = true; if (mapInst.current) { mapInst.current.remove(); mapInst.current = null; } };
   }, []);
+
+  // follow dark / light mode on the map tiles
+  useEffect(() => {
+    const L = window.L;
+    if (!mapReady || !L || !mapInst.current) return;
+    mapInst.current.eachLayer((l) => {
+      if (l instanceof L.TileLayer && l.getContainer && l.getContainer()) l.getContainer().style.filter = tileFilterFor(dark);
+    });
+  }, [mapReady, dark]);
 
   useEffect(() => {
     if (!mapReady) return;
@@ -259,8 +301,9 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
   const rangeKm = vehicle?.estimated_range ? Math.round(Number(vehicle.estimated_range) * battery.pct / 100) : null;
   const barColor = battery.pct <= 15 ? "#dc2626" : battery.pct <= 35 ? "#f59e0b" : "#16a34a";
   const vehicleName = vehicle ? [vehicle.manufacturer, vehicle.model].filter(Boolean).join(" ") || vehicle.nickname : "";
+  const hasPhoto = !!(vehicle?.image_url) && !imgFailed;
 
-  const card = { background: "#fff", borderRadius: 22, boxShadow: "0 6px 22px rgba(15,23,42,0.08)" };
+  const card = { background: P.card, borderRadius: 22, boxShadow: P.cardShadow };
   const quick = [
     { label: "Reserve", icon: "fa-calendar-check", action: () => go("reservations") },
     { label: "Plan a trip", icon: "fa-route", action: onPlanTrip },
@@ -269,26 +312,36 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "#f1f5f9", color: INK, fontFamily: "inherit" }}>
-      {showBattery && <BatterySheet current={battery.pct} onClose={() => setShowBattery(false)} onSave={(p) => { setBattery(saveBattery(p)); setShowBattery(false); }} />}
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: P.page, color: P.text, fontFamily: "inherit" }}>
+      {showBattery && <BatterySheet P={P} current={battery.pct} onClose={() => setShowBattery(false)} onSave={(p) => { setBattery(saveBattery(p)); setShowBattery(false); }} />}
 
       <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", paddingBottom: 96 }}>
-        <div style={{ background: `linear-gradient(160deg, ${INK}, #1e293b)`, color: "#fff", padding: "calc(16px + env(safe-area-inset-top, 0px)) 20px 70px", position: "relative", minHeight: 250, overflow: "hidden" }}>
-          <button onClick={() => go("home")} aria-label="Back" style={{ background: "rgba(255,255,255,0.12)", border: "none", color: "#fff", borderRadius: 20, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>← Home</button>
-          <div style={{ marginTop: 18, maxWidth: "62%" }}>
-            <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>{greeting}{firstName ? "," : ""}</div>
-            {firstName && <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>{firstName}</div>}
-            {vehicleName && <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 8 }}>{vehicleName}</div>}
-            {!vehicle && (
-              <button onClick={() => go("myvehicles")} style={{ marginTop: 12, background: BLUE, color: "#fff", border: "none", borderRadius: 20, padding: "9px 16px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
-                Add your vehicle
-              </button>
-            )}
-          </div>
-          <div style={{ position: "absolute", right: -10, bottom: 54, width: "56%", height: 130, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-            {vehicle?.image_url
-              ? <img src={vehicle.image_url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
-              : <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: heroCar }} />}
+        {/* HEADER: the vehicle photo covers all of it */}
+        <div style={{ background: `linear-gradient(160deg, ${INK}, #1e293b)`, color: "#fff", padding: "calc(16px + env(safe-area-inset-top, 0px)) 20px 74px", position: "relative", minHeight: 300, overflow: "hidden" }}>
+          {hasPhoto && (
+            <>
+              <img src={vehicle.image_url} alt="" onError={() => setImgFailed(true)}
+                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 35%" }} />
+              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(2,6,23,0.62) 0%, rgba(2,6,23,0.18) 42%, rgba(2,6,23,0.78) 100%)" }} />
+            </>
+          )}
+          {!hasPhoto && (
+            <div style={{ position: "absolute", right: -10, bottom: 54, width: "56%", height: 130, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+              <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: heroCar }} />
+            </div>
+          )}
+          <div style={{ position: "relative" }}>
+            <button onClick={() => go("home")} aria-label="Back" style={{ background: "rgba(255,255,255,0.16)", border: "none", color: "#fff", borderRadius: 20, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}>← Home</button>
+            <div style={{ marginTop: 18, maxWidth: hasPhoto ? "85%" : "62%" }}>
+              <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2, textShadow: hasPhoto ? "0 2px 10px rgba(0,0,0,0.45)" : "none" }}>{greeting}{firstName ? "," : ""}</div>
+              {firstName && <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2, textShadow: hasPhoto ? "0 2px 10px rgba(0,0,0,0.45)" : "none" }}>{firstName}</div>}
+              {vehicleName && <div style={{ fontSize: 12, color: hasPhoto ? "#e2e8f0" : "#94a3b8", marginTop: 8, textShadow: hasPhoto ? "0 1px 6px rgba(0,0,0,0.5)" : "none" }}>{vehicleName}</div>}
+              {!vehicle && (
+                <button onClick={() => go("myvehicles")} style={{ marginTop: 12, background: BLUE, color: "#fff", border: "none", borderRadius: 20, padding: "9px 16px", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>
+                  Add your vehicle
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -298,28 +351,28 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 14 }}>Battery</div>
-                  <div style={{ fontSize: 10, color: stale ? "#d97706" : "#94a3b8", fontWeight: stale ? 700 : 400, marginTop: 2 }}>{battery.updatedAt ? (stale ? `Last set ${timeAgo(battery.updatedAt)}. Please update` : `Set by you ${timeAgo(battery.updatedAt)}`) : "Not set yet"}</div>
+                  <div style={{ fontSize: 10, color: stale ? "#d97706" : P.subtle, fontWeight: stale ? 700 : 400, marginTop: 2 }}>{battery.updatedAt ? (stale ? `Last set ${timeAgo(battery.updatedAt)}. Please update` : `Set by you ${timeAgo(battery.updatedAt)}`) : "Not set yet"}</div>
                 </div>
-                <button onClick={() => setShowBattery(true)} style={{ background: `${BLUE}14`, color: BLUE, border: "none", borderRadius: 14, padding: "5px 11px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Update</button>
+                <button onClick={() => setShowBattery(true)} style={{ background: P.iconBg, color: P.blueText, border: "none", borderRadius: 14, padding: "5px 11px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Update</button>
               </div>
               <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 14 }}>
-                <div style={{ width: 34, height: 88, borderRadius: 10, background: "#e2e8f0", position: "relative", overflow: "hidden", flexShrink: 0 }}>
+                <div style={{ width: 34, height: 88, borderRadius: 10, background: P.track, position: "relative", overflow: "hidden", flexShrink: 0 }}>
                   <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${battery.pct}%`, background: barColor, transition: "height .4s ease" }} />
                 </div>
                 <div>
                   <div style={{ fontWeight: 900, fontSize: 30, lineHeight: 1 }}>{battery.pct}<span style={{ fontSize: 16 }}>%</span></div>
-                  <div style={{ fontSize: 11, color: "#64748b", marginTop: 6 }}>{rangeKm != null ? `≈ ${rangeKm} km range${stale ? " (may be out of date)" : ""}` : "Range needs a saved vehicle"}</div>
+                  <div style={{ fontSize: 11, color: P.muted, marginTop: 6 }}>{rangeKm != null ? `≈ ${rangeKm} km range${stale ? " (may be out of date)" : ""}` : "Range needs a saved vehicle"}</div>
                 </div>
               </div>
             </div>
 
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ ...card, padding: 14, flex: 1 }}>
-                <div style={{ fontSize: 11, color: "#64748b" }}>Wallet</div>
+                <div style={{ fontSize: 11, color: P.muted }}>Wallet</div>
                 <div style={{ fontWeight: 800, fontSize: 20, marginTop: 6 }}>{walletPesewas != null ? `GH₵${(walletPesewas / 100).toFixed(2)}` : "—"}</div>
               </div>
               <div style={{ ...card, padding: 14, flex: 1 }}>
-                <div style={{ fontSize: 11, color: "#64748b" }}>Nearest charger</div>
+                <div style={{ fontSize: 11, color: P.muted }}>Nearest charger</div>
                 <div style={{ fontWeight: 800, fontSize: 20, marginTop: 6 }}>{nearest ? fmtKm(route ? route.distanceKm : nearest.distanceKm) : "—"}</div>
               </div>
             </div>
@@ -329,7 +382,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
             <div style={{ flex: 1.1, padding: 16, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 17, lineHeight: 1.25 }}>Find closest charging stations</div>
-                <div style={{ fontSize: 11, color: "#64748b", marginTop: 6, lineHeight: 1.5 }}>
+                <div style={{ fontSize: 11, color: P.muted, marginTop: 6, lineHeight: 1.5 }}>
                   {nearest ? `${nearest.name}${route ? ` · ${fmtMin(route.durationMin)} drive` : ""}` : pos ? "Looking for stations…" : "Turn on location to see chargers near you."}
                 </div>
               </div>
@@ -338,7 +391,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
             <div onClick={onFindChargers} style={{ flex: 1, position: "relative", minWidth: 130, cursor: "pointer" }}>
               <div ref={mapEl} style={{ position: "absolute", inset: 0 }} />
               {nearest && (route || nearest.distanceKm != null) && (
-                <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, background: "#fff", borderRadius: 12, padding: "4px 9px", fontSize: 10, fontWeight: 800, boxShadow: "0 3px 10px rgba(0,0,0,0.2)" }}>
+                <div style={{ position: "absolute", top: 8, right: 8, zIndex: 1000, background: P.card, color: P.text, borderRadius: 12, padding: "4px 9px", fontSize: 10, fontWeight: 800, boxShadow: "0 3px 10px rgba(0,0,0,0.2)" }}>
                   {route ? `${fmtMin(route.durationMin)} · ${fmtKm(route.distanceKm)}` : fmtKm(nearest.distanceKm)}
                 </div>
               )}
@@ -348,8 +401,8 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
           <div style={{ fontWeight: 800, fontSize: 16, margin: "0 2px 10px" }}>Quick actions</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 10 }}>
             {quick.map((q) => (
-              <button key={q.label} onClick={q.action} style={{ ...card, border: "none", padding: "16px 4px 12px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, color: INK, fontFamily: "inherit" }}>
-                <span style={{ width: 40, height: 40, borderRadius: 14, background: `${BLUE}14`, color: BLUE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>
+              <button key={q.label} onClick={q.action} style={{ ...card, border: "none", padding: "16px 4px 12px", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, color: P.text, fontFamily: "inherit" }}>
+                <span style={{ width: 40, height: 40, borderRadius: 14, background: P.iconBg, color: P.blueText, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>
                   <i className={`fas ${q.icon}`} />
                 </span>
                 <span style={{ fontSize: 11, fontWeight: 700 }}>{q.label}</span>
@@ -361,16 +414,16 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "22px 2px 10px" }}>
                 <div style={{ fontWeight: 800, fontSize: 16 }}>Chargers near you</div>
-                <button onClick={onFindChargers} style={{ background: "none", border: "none", color: BLUE, fontWeight: 800, fontSize: 12, cursor: "pointer" }}>See all</button>
+                <button onClick={onFindChargers} style={{ background: "none", border: "none", color: P.blueText, fontWeight: 800, fontSize: 12, cursor: "pointer" }}>See all</button>
               </div>
               {nearbyList.map((st) => (
                 <div key={st.id} onClick={onFindChargers} style={{ ...card, padding: "12px 14px", marginBottom: 10, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
                   <div style={{ width: 40, height: 40, borderRadius: 13, background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }} dangerouslySetInnerHTML={{ __html: boltSvg("#fff") }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{st.name}</div>
-                    <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>{st.city || "Ghana"}</div>
+                    <div style={{ fontSize: 11, color: P.muted, marginTop: 2 }}>{st.city || "Ghana"}</div>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: 13, color: BLUE }}>{fmtKm(st.distanceKm)}</div>
+                  <div style={{ fontWeight: 800, fontSize: 13, color: P.blueText }}>{fmtKm(st.distanceKm)}</div>
                 </div>
               ))}
             </>
@@ -378,7 +431,7 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
         </div>
       </div>
 
-      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, display: "flex", justifyContent: "space-around", padding: "10px 0 calc(10px + env(safe-area-inset-bottom, 0px))", borderTop: "1px solid #e2e8f0", background: "#fff", zIndex: 50 }}>
+      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, display: "flex", justifyContent: "space-around", padding: "10px 0 calc(10px + env(safe-area-inset-bottom, 0px))", borderTop: `1px solid ${P.border}`, background: P.nav, zIndex: 50 }}>
         {[
           { label: "Home", icon: "fa-home", action: () => go("home") },
           { label: "Stations", icon: "fa-map-marker-alt", action: () => go("map") },
@@ -387,8 +440,8 @@ export default function PlannerHome({ go, user, getToken, SUPABASE_URL, SUPABASE
           { label: "Account", icon: "fa-user", action: () => go("profile") },
         ].map((item) => (
           <button key={item.label} onClick={item.action} style={{ background: "none", border: "none", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontFamily: "inherit", minWidth: 56 }}>
-            <i className={`fas ${item.icon}`} style={{ fontSize: 18, color: item.active ? BLUE : "#94a3b8" }} />
-            <span style={{ fontSize: 10, fontWeight: item.active ? 700 : 500, color: item.active ? BLUE : "#94a3b8" }}>{item.label}</span>
+            <i className={`fas ${item.icon}`} style={{ fontSize: 18, color: item.active ? P.blueText : P.navIdle }} />
+            <span style={{ fontSize: 10, fontWeight: item.active ? 700 : 500, color: item.active ? P.blueText : P.navIdle }}>{item.label}</span>
           </button>
         ))}
       </div>
