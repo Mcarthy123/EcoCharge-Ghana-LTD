@@ -303,7 +303,7 @@ const BookingService = {
       vehicle: vehicle?.vehicle_type || vehicle?.type || "Fleet Vehicle",
       vehicleImageUrl: vehicle?.image_url || null,
       vehicle_id: vehicle?.id || null,
-      slot_time: arrivalTime.toISOString(), duration_min: durationMin, amount: Math.round(estimatedCost),
+      slot_time: arrivalTime.toISOString(), duration_min: durationMin, amount: estimatedCost != null ? Math.round(estimatedCost) : 0,
       name: driverName || user?.name || "", phone: driverPhone || "", email: user?.email || "",
       user_id: user?.id || null, pay_method: "wallet", status: "confirmed",
       grace_expires_at: graceExpires.toISOString(), grace_period_min: graceMin,
@@ -463,7 +463,7 @@ function StationDetailPro({ T, go, station, onChargeNow, onReserve, ctx, onBack,
         {chargers.map(c=>{
           const status = StationService.chargerStatus(c);
           const color = StationService.statusColor(T, status);
-          const price = c.price_per_kwh || c.rate_per_kwh || DEFAULT_PRICE_PER_KWH;
+          const price = c.price_per_kwh || c.rate_per_kwh || null;
           const power = c.power_kw || c.max_power_kw || DEFAULT_CHARGER_KW;
           const qLen = queueLengths[c.id] || 0;
           const avgMin = avgSessionMins[c.id] || AVG_SESSION_MIN; // real historical average if we have it, generic estimate otherwise
@@ -473,7 +473,7 @@ function StationDetailPro({ T, go, station, onChargeNow, onReserve, ctx, onBack,
               <div style={{ display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:10 }}>
                 <div>
                   <div style={{ fontWeight:700,fontSize:14,color:T.text }}>{c.label || c.name || c.id}</div>
-                  <div style={{ fontSize:11,color:T.muted,marginTop:3 }}>{power} kW · GH₵{price.toFixed(2)}/kWh</div>
+                  <div style={{ fontSize:11,color:T.muted,marginTop:3 }}>{power ? `${power} kW` : "Power not listed"} · {price ? `GH₵${price.toFixed(2)}/kWh` : "Price not listed"}</div>
                 </div>
                 <Badge label={status} color={color}/>
               </div>
@@ -536,9 +536,9 @@ function ReservationFlow({ T, go, station, charger, user, vehicles, ctx, onBack,
   }, [station]);
 
   const price = charger.price_per_kwh || charger.rate_per_kwh || DEFAULT_PRICE_PER_KWH;
-  const power = charger.power_kw || charger.max_power_kw || DEFAULT_CHARGER_KW;
-  const estimatedKwh = Math.min(power, 40) * (durationMin/60) * 0.8; // conservative estimate
-  const estimatedCost = +(estimatedKwh * price + 5).toFixed(2); // + base fee, matches existing app convention
+  const power = charger.power_kw || charger.max_power_kw || null;
+  const estimatedKwh = power ? Math.min(power, 40) * (durationMin/60) * 0.8 : null; // conservative estimate
+  const estimatedCost = (estimatedKwh != null && price) ? +(estimatedKwh * price + 5).toFixed(2) : null; // + base fee, matches existing app convention
   const tier = ReliabilityService.tier(reliability);
   // Booking window is capped by trust tier — low-score users can only book close to now.
   const maxArrivalMins = Math.min(60, tier.bookingWindowHr * 60);
@@ -661,7 +661,7 @@ function ReservationFlow({ T, go, station, charger, user, vehicles, ctx, onBack,
         <Card T={T} style={{ padding:16, marginBottom:14 }}>
           <div style={{ fontWeight:700,fontSize:13,color:T.text,marginBottom:10 }}>Summary</div>
           {[
-            { label:"Estimated cost", value:`GH₵${estimatedCost.toFixed(2)}` },
+            { label:"Estimated cost", value: estimatedCost != null ? `GH₵${estimatedCost.toFixed(2)}` : "Not listed" },
             { label:"Grace period", value:`${tier.graceMin} minutes` },
             { label:"If you no-show", value:`Reliability score −${Math.abs(ReliabilityService.POINTS.noShow)}` },
           ].map(r=>(
@@ -1161,7 +1161,7 @@ const ratedRangeKm = bookedVehicle?.estimated_range || FALLBACK_ESTIMATED_RANGE_
           <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14 }}>
             {[
               { label:"Arrival Time", value:fmtTime(arrivalTime) },
-              { label:"Est. Cost", value:`GH₵${booking.amount}` },
+              { label:"Est. Cost", value: booking.amount ? `GH₵${booking.amount}` : "Not listed" },
               { label:"Grace Period", value:`${booking.grace_period_min||GRACE_PERIOD_MIN} min` },
               { label:"Distance", value: distanceKm!=null ? fmtDistance(distanceKm) : locStatus==="error" ? "Unavailable" : (!station?.lat || !station?.lng) ? "Station location unknown" : "Locating…" },
             ].map(r=>(
@@ -1882,7 +1882,7 @@ function FleetReserve({ T, stations, drivers, fleet, user, ctx, onDone }) {
       if (!charger || !driver) continue;
       const price = charger.price_per_kwh || charger.rate_per_kwh || DEFAULT_PRICE_PER_KWH;
       const power = charger.power_kw || charger.max_power_kw || DEFAULT_CHARGER_KW;
-      const estimatedCost = +((Math.min(power,40)*(durationMin/60)*0.8)*price + 5).toFixed(2);
+      const estimatedCost = (power && price) ? +((Math.min(power,40)*(durationMin/60)*0.8)*price + 5).toFixed(2) : null;
       await BookingService.create({
         user, station, charger, vehicle:null, arrivalTime, durationMin, estimatedCost,
         gracePeriodMin: GRACE_PERIOD_MIN, fleetId: fleet.id, driverName: driver.name, driverPhone: driver.phone, ctx,
@@ -1916,7 +1916,7 @@ function FleetReserve({ T, stations, drivers, fleet, user, ctx, onDone }) {
       {chargers.length === 0 && <div style={{ fontSize:12,color:T.muted,textAlign:"center",padding:"14px 0" }}>No available chargers at this station right now.</div>}
       {chargers.map(c=>(
         <Card key={c.id} T={T} style={{ padding:14, marginBottom:10 }}>
-          <div style={{ fontWeight:700,fontSize:13,color:T.text,marginBottom:8 }}>{c.label||c.id} · {c.power_kw||DEFAULT_CHARGER_KW}kW</div>
+          <div style={{ fontWeight:700,fontSize:13,color:T.text,marginBottom:8 }}>{c.label||c.id} · {c.power_kw ? `${c.power_kw}kW` : "Power not listed"}</div>
           <div style={{ display:"flex",gap:6,flexWrap:"wrap" }}>
             {drivers.map(d=>(
               <button key={d.id} onClick={()=>toggleAssign(c.id, d.id)} className="tap"
@@ -2074,7 +2074,7 @@ export default function ReservationSystem({ go, user, stations, T, getToken, SUP
         : pendingReservation.station;
       const stationChargers = await StationService.loadChargers(resolvedStation.id, ctx);
       const available = stationChargers.find(c => StationService.chargerStatus(c) === "Available");
-      const chosenCharger = available || stationChargers[0] || { id: "auto", price_per_kwh: DEFAULT_PRICE_PER_KWH, power_kw: DEFAULT_CHARGER_KW };
+      const chosenCharger = available || stationChargers[0] || { id: "auto" };
       setStation(resolvedStation);
       setCharger(chosenCharger);
       setReservePrefill({
