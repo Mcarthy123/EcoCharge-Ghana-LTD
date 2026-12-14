@@ -5310,8 +5310,8 @@ function Bookings({ go, user, setSelectedBooking }) {
         {!loading && list.map((b,idx)=>{
           const cd = tab==="active" ? getCountdown(b) : null;
           const stationImgs=["/station1.jpg","/station2.jpg","/station3.jpg"];
-          const statusLabel = b.status==="charging" ? "Charging" : b.status==="completed" ? "Completed" : b.status==="cancelled" ? "Cancelled" : "Reserved";
-          const statusColor = b.status==="charging" ? T.blue : b.status==="completed" ? T.green : b.status==="cancelled" ? T.red : T.green;
+         const statusLabel = b.status==="charging" ? "Charging" : b.status==="completed" ? "Completed" : b.status==="cancelled" ? "Cancelled" : b.status==="expired" ? "Expired" : "Reserved";
+          const statusColor = b.status==="charging" ? T.blue : b.status==="completed" ? T.green : (b.status==="cancelled" || b.status==="expired") ? T.red : T.green;
           const canCancel = tab==="active" || tab==="upcoming";
           return (
             <div key={b.reference} className="fade" style={{ background:T.card,borderRadius:18,marginBottom:16,border:`1px solid ${T.border}`,overflow:"hidden" }}>
@@ -5336,7 +5336,7 @@ function Bookings({ go, user, setSelectedBooking }) {
                     <div style={{ fontWeight:700,fontSize:13,color:T.text,marginTop:3 }}>{b.vehicle}</div>
                   </div>
                 </div>
-                {cd&&!cd.done&&(
+               <div style={{ fontSize:12,color:T.muted,marginBottom:12 }}><i className="fas fa-clock" style={{marginRight:6}}/>{b.slot_time ? new Date(b.slot_time).toLocaleString("en-GH",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "Time not set"}{b.amount ? ` · GH₵${b.amount}` : ""}</div>{cd&&!cd.done&&(
                   <div style={{ textAlign:"center",background:T.innerTint,borderRadius:12,padding:"14px",marginBottom:14 }}>
                     <div style={{ fontSize:11,color:T.muted,marginBottom:4 }}>{cd.waiting?"Reservation expires in":"Time remaining"}</div>
                     <div style={{ fontWeight:900,fontSize:28,color:T.green,fontFamily:"monospace" }}>{cd.label}</div>
@@ -5358,8 +5358,8 @@ function Bookings({ go, user, setSelectedBooking }) {
     </div>
   );
 }
-function BookingDetail({ go, booking, user }) {
-  const b = booking;
+function BookingDetail({ go, booking, selectedBooking, user }) {
+  const b = selectedBooking || booking;
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -8512,8 +8512,8 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
                 models.map(m=>({ value:m, label:m })), "Select model")
             )}
 
-            {!EV_DATABASE[manufacturer] && manufacturer && (
-              inp("Model *", model, setModel, "text", "e.g. Atto 3, Han EV")
+                {!EV_DATABASE[manufacturer] && manufacturer && (models.length === 0 || !models.includes(model)) && (
+              inp(models.length === 0 ? "Model *" : "Model not in the list? Type it here", model, setModel, "text", "e.g. Atto 3, Han EV")
             )}
 
             {(years.length > 0 || (manufacturer && model)) && (
