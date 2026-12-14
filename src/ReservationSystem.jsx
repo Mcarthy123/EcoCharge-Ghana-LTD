@@ -36,7 +36,7 @@ const DEFAULT_CHARGER_KW = 60;
 const DEFAULT_PRICE_PER_KWH = 0.85;
 const FALLBACK_ESTIMATED_RANGE_KM = 250; // used only if the vehicle has no saved range
 const CO2_PER_KWH = 0.5;
-const WATER_LITRES_PER_SESSION = 20;
+
 const FREE_TIER_RESERVATION_LIMIT = 5; // reservations per calendar month — see HONESTY NOTE at top of file
 
 // ── GEO HELPERS ───────────────────────────────────────────────
@@ -1472,10 +1472,7 @@ function CompletionReceipt({ T, go, booking, result, onBookAgain, onDone }) {
               </div>
             ))}
           </div>
-          <div style={{ marginTop:16,background:"rgba(56,189,248,0.1)",borderRadius:10,padding:"10px 14px",display:"flex",alignItems:"center",gap:10 }}>
-            <i className="fas fa-tint" style={{ color:T.blue }}/>
-            <span style={{ fontSize:12,color:T.text,fontWeight:600 }}>{WATER_LITRES_PER_SESSION}L clean water included — collect at the station counter</span>
-          </div>
+         
         </Card>
         <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:10 }}>
           <button onClick={onDone} className="tap" style={{ background:T.card,border:`1px solid ${T.border}`,borderRadius:12,padding:"14px",fontSize:14,fontWeight:600,color:T.text,cursor:"pointer",fontFamily:"inherit" }}>Done</button>
