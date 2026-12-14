@@ -464,7 +464,7 @@ function StationDetailPro({ T, go, station, onChargeNow, onReserve, ctx, onBack,
           const status = StationService.chargerStatus(c);
           const color = StationService.statusColor(T, status);
           const price = c.price_per_kwh || c.rate_per_kwh || null;
-          const power = c.power_kw || c.max_power_kw || DEFAULT_CHARGER_KW;
+          const power = c.power_kw || c.max_power_kw || null;
           const qLen = queueLengths[c.id] || 0;
           const avgMin = avgSessionMins[c.id] || AVG_SESSION_MIN; // real historical average if we have it, generic estimate otherwise
           const waitMin = status==="Available" ? 0 : qLen>0 ? qLen*avgMin : avgMin;
@@ -535,7 +535,7 @@ function ReservationFlow({ T, go, station, charger, user, vehicles, ctx, onBack,
     }).catch(()=>{});
   }, [station]);
 
-  const price = charger.price_per_kwh || charger.rate_per_kwh || DEFAULT_PRICE_PER_KWH;
+  const price = charger.price_per_kwh || charger.rate_per_kwh  || null;
   const power = charger.power_kw || charger.max_power_kw || null;
   const estimatedKwh = power ? Math.min(power, 40) * (durationMin/60) * 0.8 : null; // conservative estimate
   const estimatedCost = (estimatedKwh != null && price) ? +(estimatedKwh * price + 5).toFixed(2) : null; // + base fee, matches existing app convention
@@ -1880,8 +1880,8 @@ function FleetReserve({ T, stations, drivers, fleet, user, ctx, onDone }) {
       const charger = chargers.find(c => c.id === chargerId);
       const driver = drivers.find(d => d.id === driverId);
       if (!charger || !driver) continue;
-      const price = charger.price_per_kwh || charger.rate_per_kwh || DEFAULT_PRICE_PER_KWH;
-      const power = charger.power_kw || charger.max_power_kw || DEFAULT_CHARGER_KW;
+      const price = charger.price_per_kwh || charger.rate_per_kwh || null;
+      const power = charger.power_kw || charger.max_power_kw  || null;
       const estimatedCost = (power && price) ? +((Math.min(power,40)*(durationMin/60)*0.8)*price + 5).toFixed(2) : null;
       await BookingService.create({
         user, station, charger, vehicle:null, arrivalTime, durationMin, estimatedCost,
