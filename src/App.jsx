@@ -692,7 +692,7 @@ function Splash({ onLogin, onRegister, onGuest }) {
         <div style={{ textAlign:"center",marginTop:140 }}>
           <div style={{ fontWeight:900,fontSize:34,color:T.text,marginTop:16,letterSpacing:-1 }}>EcoCharge</div>
           <div style={{ fontWeight:700,fontSize:18,color:T.green,marginTop:4,letterSpacing:0.5 }}>Ghana</div>
-          <div style={{ fontSize:14,color:"rgba(255,255,255,0.55)",marginTop:14,lineHeight:1.8 }}>Solar Charging. Clean Water.<br/>Zero Emissions.</div>
+          <div style={{ fontSize:14,color:"rgba(255,255,255,0.55)",marginTop:14,lineHeight:1.8 }}>Solar Charging.<br/>Zero Emissions.</div>
         </div>
         <div style={{ width:"100%",paddingBottom:60 }}>
           <button onClick={onLogin} className="tap" style={{ width:"100%",background:`linear-gradient(135deg,${T.green},${T.greenDark})`,border:"none",borderRadius:16,padding:"17px",fontSize:16,fontWeight:700,color:"#000",cursor:"pointer",marginBottom:12,fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center",gap:10,boxShadow:`0 4px 24px rgba(74,222,128,0.4)` }}>
@@ -1379,7 +1379,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
           {[
             { label:"Total Charges",value:impact.charges },
             { label:"CO₂ Saved",value:`${(impact.kwh*0.5).toFixed(1)}kg` },
-            { label:"Water Generated",value:`${impact.water}L` },
+          
           ].map(m=>(
             <div key={m.label}>
               <div style={{ fontWeight:800,fontSize:22,color:T.text,letterSpacing:-0.3 }}>{m.value}</div>
@@ -1877,7 +1877,7 @@ function Vehicles({ go,setVehicle,bookingMode,user }) {
                 <div style={{ padding:"12px 16px",background:T.card,display:"flex",gap:8,flexWrap:"wrap" }}>
                   {v.connector_type && <Badge label={v.connector_type} color={T.muted}/>}
                   {v.battery_capacity && <Badge label={`${v.battery_capacity} kWh`} color={T.green}/>}
-                  <Badge label="+ 20L Clean Water" color={T.blue}/>
+
                 </div>
               </div>
             ))}
@@ -1985,7 +1985,7 @@ function Booking({ go,station,vehicle,user,setBooking }) {
         <div className="fade2" style={{ background:T.card,borderRadius:16,padding:"14px 16px",marginBottom:12,border:`1px solid ${T.border}` }}>
           <div style={{ fontWeight:700,fontSize:14,color:T.text,marginBottom:10 }}><i className="fas fa-receipt" style={{ marginRight:8,color:T.green }}/> Summary</div>
           <Divider/>
-          {[{ label:"Time",value:`${fmtTime(slots[slotIdx])} — ${fmtEndTime(slots[slotIdx],dur.value)}` },{ label:"Duration",value:dur.label },{ label:"Vehicle",value:vehicle?.type||"Car" },{ label:"Water",value:"20L Clean Bundle" }].map(r=>(
+          {[{ label:"Time",value:`${fmtTime(slots[slotIdx])} — ${fmtEndTime(slots[slotIdx],dur.value)}` },{ label:"Duration",value:dur.label },{ label:"Vehicle",value:vehicle?.type||"Car" }].map(r=>(
             <div key={r.label} style={{ display:"flex",justifyContent:"space-between",marginBottom:8 }}>
               <span style={{ color:T.muted,fontSize:13 }}>{r.label}</span>
               <span style={{ color:T.text,fontWeight:600,fontSize:13 }}>{r.value}</span>
@@ -2140,7 +2140,7 @@ function ChargeNow({ go,station,vehicle,user,setBooking }) {
         <div className="fade1" style={{ background:T.card,borderRadius:16,padding:"14px 16px",marginBottom:12,border:`1px solid ${T.border}` }}>
           <div style={{ fontWeight:700,fontSize:14,color:T.text,marginBottom:10 }}><i className="fas fa-receipt" style={{ marginRight:8,color:T.green }}/> Summary</div>
           <Divider/>
-          {[{ label:"Station",value:s.name },{ label:"Vehicle",value:vehicle?.type||"Car" },{ label:"Payment",value:"Wallet (billed at stop)" },{ label:"Water",value:"20L Clean Bundle" }].map(r=>(
+          {[{ label:"Station",value:s.name },{ label:"Vehicle",value:vehicle?.type||"Car" },{ label:"Payment",value:"Wallet (billed at stop)" }].map(r=>(
             <div key={r.label} style={{ display:"flex",justifyContent:"space-between",marginBottom:8 }}>
               <span style={{ color:T.muted,fontSize:13 }}>{r.label}</span>
               <span style={{ color:T.text,fontWeight:600,fontSize:13 }}>{r.value}</span>
@@ -2873,13 +2873,7 @@ if (phase === 'charging' || phase === 'stopping') return (
               </div>
             ))}
           </div>
-          <div style={{ background:"rgba(56,189,248,0.1)",borderRadius:10,padding:"10px 14px",display:"flex",alignItems:"center",gap:10 }}>
-            <i className="fas fa-tint" style={{ fontSize:16,color:T.blue }}/>
-            <div>
-              <div style={{ fontWeight:700,fontSize:13,color:T.blue }}>20L Clean Water Included</div>
-              <div style={{ fontSize:11,color:T.muted }}>Collect at the station counter</div>
-            </div>
-          </div>
+
         </div>
         {walletBal!=null&&(
           <div style={{ background:T.card,borderRadius:14,padding:"14px 16px",marginBottom:16,border:`1px solid ${T.border}`,display:"flex",alignItems:"center",gap:12 }}>
@@ -3272,11 +3266,11 @@ function Profile({ go,user,setUser,onMenu }) {
             </div>
 
             <div style={{ fontSize:11,color:T.muted,fontWeight:700,letterSpacing:0.6,textTransform:"uppercase",marginBottom:10 }}>Your Impact</div>
-            <div className="fade1" style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8,marginBottom:16 }}>
+            <div className="fade1" style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:16 }}>
                             {[
                 { label:"Total Charges", sub:"session"+(impact.charges===1?"":"s"), value:impact.charges,       color:T.green,  icon:"fa-bolt" },
                 { label:"CO₂ Saved",     sub:"emissions",  value:`${(impact.kwh*0.5).toFixed(1)} kg`,   color:T.green,  icon:"fa-leaf" },
-                { label:"Water Received",sub:"conserved",  value:`${impact.water} L`,color:T.blue,   icon:"fa-tint" },
+               
                 { label:"Total Spent",   sub:"all time", value:fmtGHS(impact.spentPesewas), color:T.yellow, icon:"fa-money-bill-alt" },
               ].map(s=>(
                 <div key={s.label} style={{ background:T.card,borderRadius:14,padding:"14px 6px",border:`1px solid ${T.border}`,textAlign:"center" }}>
@@ -3391,7 +3385,7 @@ function About({ go, onMenu }) {
 
         {[
           { icon:"fa-sun",color:T.yellow,title:"Solar EV Charging",text:"100% solar-powered stations across Ghana providing clean, affordable EV charging." },
-          { icon:"fa-tint",color:T.blue,title:"Clean Water Access",text:"Every charging session includes 20L of clean desalinated water for you and your family." },
+          
           { icon:"fa-leaf",color:T.green,title:"Zero Emissions",text:"Our stations run on solar and hydrogen energy — zero carbon footprint." },
           { icon:"fa-users",color:T.mutedLight,title:"Local Employment",text:"We train and employ local Ghanaians at every station across the country." },
         ].map((item,i)=>(
@@ -5474,7 +5468,7 @@ function BookingDetail({ go, booking, selectedBooking, user }) {
         )}
 
         <div style={{ background:T.card,borderRadius:14,border:`1px solid ${T.border}`,padding:"16px" }}>
-          {[{l:"Vehicle",v:b.vehicle},{l:"Payment",v:b.pay_method==="wallet"||b.pay_method==="now"?"Charged from wallet":"Pay on Arrival"},{l:"Water",v:"20L included 💧"}].map(r=>(
+          {[{l:"Vehicle",v:b.vehicle},{l:"Payment",v:b.pay_method==="wallet"||b.pay_method==="now"?"Charged from wallet":"Pay on Arrival"}].map(r=>(
             <div key={r.l} style={{ display:"flex",justifyContent:"space-between",marginBottom:8,paddingBottom:8,borderBottom:`1px solid rgba(255,255,255,0.06)` }}>
               <span style={{ color:T.muted,fontSize:13 }}>{r.l}</span>
               <span style={{ color:T.text,fontWeight:600,fontSize:13 }}>{r.v}</span>
@@ -5911,7 +5905,7 @@ function SessionManager({ go, user }) {
               { label:"Meter Stop",    value:selected.meter_stop!=null?`${selected.meter_stop} Wh`:"--" },
               { label:"Rate",          value:`GH₵${selected.rate_per_kwh||0.85}/kWh` },
               { label:"Base Fee",      value:`GH₵${selected.base_fee||5.00}` },
-              { label:"Water",         value:`${selected.water_litres||20}L ${selected.water_collected?"✅":"pending"}` },
+              
               { label:"Payment Ref",   value:selected.payment_ref||"--" },
             ].map(r=>(
               <div key={r.label} style={{ display:"flex",justifyContent:"space-between",alignItems:"center",paddingBottom:8,marginBottom:8,borderBottom:`1px solid rgba(255,255,255,0.05)` }}>
@@ -6528,10 +6522,10 @@ function WalletScreen({ go, user }) {
               {[
                 { icon:"fa-plus-circle",   color:T.green,  text:"Top up with Mobile Money or card" },
                 { icon:"fa-bolt",          color:T.yellow, text:"Funds auto-deducted per kWh charged" },
-                { icon:"fa-tint",          color:T.blue,   text:"Every charge includes 20L clean water" },
+                
                 { icon:"fa-undo",          color:T.blue,   text:"Unused balance refunded anytime" },
               ].map((item,i)=>(
-                <div key={i} style={{ display:"flex",alignItems:"center",gap:12,marginBottom:i<3?10:0 }}>
+                <div key={i} style={{ display:"flex",alignItems:"center",gap:12,marginBottom:i<2?10:0 }}>
                   <div style={{ width:32,height:32,borderRadius:9,background:`${item.color}18`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
                     <i className={`fas ${item.icon}`} style={{ fontSize:13,color:item.color }}/>
                   </div>
@@ -8769,7 +8763,7 @@ function VehicleDetail({ go, vehicle, user, onEdit, onDelete, onSetDefault, onSt
   },[user, v.id]);
 
   const co2Saved    = (stats.kwh * 0.5).toFixed(1);
-  const waterEarned = (stats.sessions * 20);
+
   const costGHS     = ((stats.cost||0)/100).toFixed(2);
   const hasImage    = v.image_url && !imgError;
 
@@ -8885,14 +8879,7 @@ function VehicleDetail({ go, vehicle, user, onEdit, onDelete, onSetDefault, onSt
                 <div style={{ fontSize:10,color:"rgba(255,255,255,0.4)",marginTop:2 }}>CO₂ Avoided</div>
               </div>
             </div>
-            <div style={{ background:"rgba(0,0,0,0.3)",borderRadius:14,padding:"14px",display:"flex",alignItems:"center",gap:12 }}>
-              <div style={{ width:40,height:40,borderRadius:10,background:"rgba(56,189,248,0.15)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
-                <i className="fas fa-tint" style={{ fontSize:18,color:T.blue }}/>
-              </div>
-              <div>
-                <div style={{ fontWeight:900,fontSize:20,color:T.blue }}>{waterEarned}L</div>
-                <div style={{ fontSize:10,color:"rgba(255,255,255,0.4)",marginTop:2 }}>Clean Water</div>
-              </div>
+           
             </div>
           </div>
         </div>
@@ -9120,7 +9107,7 @@ function MyVehicles({ go, user }) {
               <i className="fas fa-car" style={{ fontSize:48,color:T.green,opacity:0.6 }}/>
             </div>
             <div style={{ fontWeight:800,fontSize:22,color:T.text,marginBottom:10 }}>No Vehicles Yet</div>
-            <div style={{ fontSize:14,color:T.muted,lineHeight:1.8,marginBottom:28 }}>Add your first electric vehicle to unlock smart charging, track energy usage, and earn clean water rewards.</div>
+            <div style={{ fontSize:14,color:T.muted,lineHeight:1.8,marginBottom:28 }}>Add your first electric vehicle to unlock smart charging, track energy usage, and earn rewards.</div>
             <button onClick={()=>setShowForm(true)} className="tap"
               style={{ background:`linear-gradient(135deg,${T.green},${T.greenDark})`,border:"none",borderRadius:14,padding:"16px 32px",fontSize:15,fontWeight:700,color:"#000",cursor:"pointer",fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:10,boxShadow:`0 4px 24px rgba(34,197,94,0.35)` }}>
               <i className="fas fa-plus"/> Add Your First Vehicle
@@ -9504,7 +9491,7 @@ function ZeroEmissions({ go }) {
     { icon:"fa-smog",   value:"4.56",   unit:"tonnes", label:"CO₂ Emissions\nAvoided",       color:T.green  },
     { icon:"fa-seedling",value:"2,340", unit:"trees",  label:"Equivalent Trees\nPlanted",    color:T.green  },
     { icon:"fa-bolt",   value:"18,720", unit:"kWh",    label:"Clean Energy\nDelivered",      color:T.yellow },
-    { icon:"fa-tint",   value:"56,100", unit:"liters", label:"Water\nSaved",                 color:T.blue   },
+    
   ];
 
   const commitments = [
