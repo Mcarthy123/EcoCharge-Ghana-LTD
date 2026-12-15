@@ -8194,7 +8194,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
   const [battery,      setBattery]      = useState(editVehicle?.battery_capacity || "");
   const [connector,    setConnector]    = useState(editVehicle?.connector_type   || "");
   const [range,        setRange]        = useState(editVehicle?.estimated_range  || "");
-  const [maxPower,     setMaxPower]     = useState(editVehicle?.max_charging_power || "");
+  const [maxPower,     setMaxPower]     = useState(editVehicle?.max_charging_power || ""); const [powertrain, setPowertrain] = useState(editVehicle?.powertrain || "");
   const [regNum,       setRegNum]       = useState(editVehicle?.registration_number || "");
   const [color,        setColor]        = useState(editVehicle?.color        || "#22C55E");
   const [isDefault,    setIsDefault]    = useState(editVehicle?.is_default   || false);
@@ -8347,7 +8347,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
       connector_type: connector || null,
       estimated_range: parseFloat(range) || null,
       max_charging_power: parseFloat(maxPower) || null,
-      registration_number: regNum.trim() || null,
+      registration_number: regNum.trim() || null, powertrain: powertrain || null,
       color: color || "#22C55E",
           image_url: imageUrl || null,
       spec_source: lookupSource || null,
@@ -8647,12 +8647,12 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
                 {lookupVerification && <div style={{ fontSize:10,color:VERIFICATION_LABELS[lookupVerification]?.color,marginTop:-10,marginBottom:10 }}>{battery ? VERIFICATION_LABELS[lookupVerification]?.label : "Not available"}</div>}
               </div>
               <div>
-                {inp("Est. Range (km)", range, setRange, "number", "e.g. 560")}
+                {inp(powertrain==="phev"?"Electric Range (km)":"Est. Range (km)", range, setRange, "number", "e.g. 560")}
               </div>
             </div>
 
             {sel("Connector Type", connector, setConnector, CONNECTOR_TYPES.map(c=>({ value:c, label:c })), "Select connector")}
-            {inp("Max Charging Power (kW)", maxPower, setMaxPower, "number", "e.g. 250")}
+            {inp("Max Charging Power (kW)", maxPower, setMaxPower, "number", "e.g. 250")}{sel("Power Type", powertrain, setPowertrain, [{ value:"bev", label:"Fully electric (EV)" },{ value:"phev", label:"Plug-in hybrid (PHEV)" }], "Select power type")}
 
             {/* Vehicle image — fully automatic, no URL paste */}
             <div style={{ marginBottom:14 }}>
