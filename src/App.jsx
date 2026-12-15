@@ -1379,6 +1379,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
           {[
             { label:"Total Charges",value:impact.charges },
             { label:"CO₂ Saved",value:`${(impact.kwh*0.5).toFixed(1)}kg` },
+      { label:"Energy Charged",value:`${impact.kwh.toFixed(1)}kWh` },
           
           ].map(m=>(
             <div key={m.label}>
