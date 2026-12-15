@@ -401,9 +401,9 @@ const DriverAssistantService = {
 
 // ── AI ENGINE (top-level recommendation orchestrator — one voice for both modes) ──
 const AIEngine = {
-  driverAssistantRecommendations({ batteryPct, remainingRangeKm, nearestStations, traffic, walletBalancePesewas, chargerInfoByStation }) {
+  driverAssistantRecommendations({ batteryPct, remainingRangeKm, nearestStations, traffic, walletBalancePesewas, chargerInfoByStation, isPhev }) {
     const notes = [];
-    if (batteryPct <= 15) {
+    if (isPhev && batteryPct <= 35) { notes.push({ tone:"info", text:"Electric range is low. Your engine can take over, but charging is cheaper." }); } else if (batteryPct <= 15) {
       notes.push({ tone:"urgent", text:"Charge now — battery is low." });
     } else if (batteryPct <= 35) {
       notes.push({ tone:"caution", text:"Consider charging soon, before your next long stretch of driving." });
@@ -1275,13 +1275,13 @@ function DriverAssistantHub({ go, user, stations, T, getToken, SUPABASE_URL, SUP
   const remainingRangeKm = selectedVehicle ? VehicleService.remainingRangeKm(selectedVehicle, battery.pct) : null;
   const traffic = BatteryPredictionService.trafficFactor();
   const recs = AIEngine.driverAssistantRecommendations({
-    batteryPct: battery.pct, remainingRangeKm, nearestStations: nearby, traffic, walletBalancePesewas: walletBal, chargerInfoByStation,
+    batteryPct: battery.pct, remainingRangeKm, nearestStations: nearby, traffic, walletBalancePesewas: walletBal, chargerInfoByStation, isPhev: selectedVehicle?.powertrain === "phev",
   });
 
   // Proactive notification — battery low, cooldown-guarded so it doesn't spam
   useEffect(()=>{
     if (!user?.id) return;
-    if (battery.pct <= 15 && NotificationService.canSend("low_battery")) {
+    if (battery.pct <= 15 && selectedVehicle?.powertrain !== "phev" && NotificationService.canSend("low_battery")) {
       NotificationService.send(user.id, "low_battery", "Low Battery", `Your battery is at ${battery.pct}%. Consider charging soon.`, { pct:battery.pct }, SUPABASE_URL, SUPABASE_ANON, getToken)
         .then(ok => { if (ok) NotificationService.markSent("low_battery"); });
     }
