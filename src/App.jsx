@@ -9162,8 +9162,8 @@ function MyVehicles({ go, user }) {
               <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,margin:"16px 0" }}>
                 {[
                   { label:"Battery Capacity", value:primary.battery_capacity?`${primary.battery_capacity} kWh`:"—", icon:"fa-briefcase" },
-                  { label:"Max Range (WLTP)", value:primary.estimated_range?`${primary.estimated_range} km`:"—", icon:"fa-road" },
-                  { label:"Vehicle Type", value:"BEV", icon:"fa-bolt" },
+                  { label:primary.powertrain==="phev"?"Electric Range":"Max Range (WLTP)", value:primary.estimated_range?`${primary.estimated_range} km`:"—", icon:"fa-road" },
+                  { label:"Vehicle Type", value:({phev:"PHEV",hev:"HEV",fcev:"FCEV"})[primary.powertrain]||"BEV", icon:"fa-bolt" },
                 ].map(s=>(
                   <div key={s.label} style={{ textAlign:"center" }}>
                     <div style={{ fontSize:10,color:T.muted,marginBottom:6 }}>{s.label}</div>
