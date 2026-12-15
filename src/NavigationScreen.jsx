@@ -22,8 +22,15 @@ const isDarkTheme = (T) => {
     const n = parseInt(c, 16);
     if (!Number.isNaN(n)) return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 110;
   }
-  return true;
+  try {
+    const m = String(getComputedStyle(document.body).backgroundColor).match(/\d+/g);
+    if (m && m.length >= 3) return (+m[0] * 0.299 + +m[1] * 0.587 + +m[2] * 0.114) < 110;
+  } catch (e) {}
+  return false;
 };
+
+// charger icon, same as the pins on Nearest Chargers
+const boltSvg = (fill) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="10" height="16" rx="2"/><rect x="6.3" y="5.4" width="5.4" height="4" rx="0.8" fill="${fill}" fill-opacity="0.28" stroke="none"/><path d="M9.6 11.3 8.6 14h1.6l-.6 2.6 2-3.1h-1.6z" fill="${fill}" stroke="none"/><path d="M2.5 21h13"/><path d="M14 9h2.2a2 2 0 0 1 2 2v5.3a1.6 1.6 0 0 0 3.2 0V9.2"/><rect x="20" y="5.6" width="2.8" height="3.6" rx="0.8" fill="${fill}" stroke="none"/></svg>`;
 
 // ── helpers (pure, no screen needed) ──────────────────────────
 const toRad = (d) => (d * Math.PI) / 180;
@@ -118,9 +125,12 @@ const Arrow = ({ rot = 0, size = 40, color = "#fff" }) => (
   </svg>
 );
 
-export default function NavigationScreen({ T, dest, onExit }) {
+export default function NavigationScreen({ T, dest, onExit, dark: darkProp }) {
   const D = { lat: Number(dest && dest.lat), lng: Number(dest && dest.lng), name: (dest && dest.name) || "Destination" };
-  const dark = isDarkTheme(T);
+  const dark = typeof darkProp === "boolean" ? darkProp : isDarkTheme(T);
+  const C = dark
+    ? { panel: "#0f172a", text: "#ffffff", sub: "#cbd5e1", muted: "#94a3b8", btn: "#111827", btnBorder: "#2a3040", btnIcon: "#ffffff", good: "#4ade80", warn: "#fde68a" }
+    : { panel: "#ffffff", text: "#0f172a", sub: "#334155", muted: "#64748b", btn: "#ffffff", btnBorder: "#e2e8f0", btnIcon: "#0f172a", good: "#15803d", warn: "#92400e" };
 
   const [route, setRoute] = useState(null);
   const [prog, setProg] = useState(null);
@@ -182,7 +192,7 @@ export default function NavigationScreen({ T, dest, onExit }) {
       L.marker([D.lat, D.lng], {
         icon: L.divIcon({
           className: "",
-          html: '<div style="width:34px;height:34px;border-radius:10px;background:' + BLUE + ';border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.5)"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="#fff"/></svg></div>',
+          html: '<div style="width:34px;height:34px;border-radius:12px;background:' + BLUE + ';border:2px solid ' + BLUE + ';box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;">' + boltSvg("#fff").replace('width="18" height="18"', 'width="24" height="24"') + '</div>',
           iconSize: [34, 34], iconAnchor: [17, 17],
         }),
       }).addTo(map);
@@ -196,6 +206,15 @@ export default function NavigationScreen({ T, dest, onExit }) {
       if (mapInst.current) { mapInst.current.remove(); mapInst.current = null; }
     };
   }, []);
+
+  // follow dark / light mode on the map tiles (same as Nearest Chargers)
+  useEffect(() => {
+    const L = window.L;
+    if (!mapReady || !L || !mapInst.current) return;
+    mapInst.current.eachLayer((layer) => {
+      if (layer instanceof L.TileLayer && layer.getContainer && layer.getContainer()) layer.getContainer().style.filter = tileFilterFor(dark);
+    });
+  }, [mapReady, dark]);
 
   // ── keep the screen awake ──
   useEffect(() => {
@@ -315,7 +334,7 @@ export default function NavigationScreen({ T, dest, onExit }) {
 
   const info = prog ? stepText(prog.up) : null;
   const eta = prog ? fmtClock(Date.now() + prog.remS * 1000) : "";
-  const SIDE = { width: 46, height: 46, borderRadius: "50%", background: "#111827", border: "1px solid #2a3040", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, boxShadow: "0 4px 14px rgba(0,0,0,.45)" };
+  const SIDE = { width: 46, height: 46, borderRadius: "50%", background: C.btn, border: "1px solid " + C.btnBorder, color: C.btnIcon, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0, boxShadow: "0 4px 14px rgba(0,0,0,.45)" };
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 2000, background: "#0b0f14", fontFamily: "inherit" }}>
@@ -323,7 +342,7 @@ export default function NavigationScreen({ T, dest, onExit }) {
 
       {/* top: next turn */}
       <div style={{ position: "absolute", top: 0, left: 0, right: 0, padding: "calc(12px + env(safe-area-inset-top, 0px)) 12px 0", zIndex: 1100, pointerEvents: "none" }}>
-        <div style={{ background: arrived ? "#15803d" : "#0f172a", color: "#fff", borderRadius: 20, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, boxShadow: "0 8px 24px rgba(0,0,0,.5)" }}>
+        <div style={{ background: arrived ? "#15803d" : C.panel, color: arrived ? "#fff" : C.text, borderRadius: 20, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, boxShadow: "0 8px 24px rgba(0,0,0,.5)" }}>
           {arrived
             ? <svg width="40" height="40" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" fill="#fff" /></svg>
             : <div style={{ width: 52, height: 52, borderRadius: 14, background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Arrow rot={info ? info.rot : 0} size={34} /></div>}
@@ -333,15 +352,15 @@ export default function NavigationScreen({ T, dest, onExit }) {
             ) : info ? (
               <>
                 <div style={{ fontWeight: 900, fontSize: 26, lineHeight: 1.1 }}>{fmtDist(prog.dNext)}</div>
-                <div style={{ fontSize: 14, color: "#cbd5e1", marginTop: 3, lineHeight: 1.25 }}>{info.text}</div>
+                <div style={{ fontSize: 14, color: C.sub, marginTop: 3, lineHeight: 1.25 }}>{info.text}</div>
               </>
             ) : (
-              <div style={{ fontSize: 15, color: "#cbd5e1" }}>{note || "Getting ready…"}</div>
+              <div style={{ fontSize: 15, color: C.sub }}>{note || "Getting ready…"}</div>
             )}
           </div>
         </div>
         {note && info && !arrived && (
-          <div style={{ marginTop: 8, display: "inline-block", background: "#0f172a", color: "#fde68a", borderRadius: 14, padding: "7px 12px", fontSize: 12, fontWeight: 700 }}>{note}</div>
+          <div style={{ marginTop: 8, display: "inline-block", background: C.panel, color: C.warn, borderRadius: 14, padding: "7px 12px", fontSize: 12, fontWeight: 700 }}>{note}</div>
         )}
       </div>
 
@@ -349,8 +368,8 @@ export default function NavigationScreen({ T, dest, onExit }) {
       <div style={{ position: "absolute", right: 12, top: "calc(120px + env(safe-area-inset-top, 0px))", zIndex: 1100, display: "flex", flexDirection: "column", gap: 10 }}>
         <button onClick={toggleMute} aria-label={muted ? "Turn voice on" : "Turn voice off"} style={SIDE}>
           {muted
-            ? <svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM16.5 12l2.5-2.5-1.4-1.4-2.5 2.5-2.5-2.5-1.4 1.4 2.5 2.5-2.5 2.5 1.4 1.4 2.5-2.5 2.5 2.5 1.4-1.4z" fill="#fff" /></svg>
-            : <svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z" fill="#fff" /></svg>}
+            ? <svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM16.5 12l2.5-2.5-1.4-1.4-2.5 2.5-2.5-2.5-1.4 1.4 2.5 2.5-2.5 2.5 1.4 1.4 2.5-2.5 2.5 2.5 1.4-1.4z" fill={C.btnIcon} /></svg>
+            : <svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z" fill={C.btnIcon} /></svg>}
         </button>
         {!follow && (
           <button onClick={recenter} aria-label="Re-center on my car" style={{ ...SIDE, background: BLUE, border: "none" }}>
@@ -361,18 +380,18 @@ export default function NavigationScreen({ T, dest, onExit }) {
 
       {/* bottom: trip summary + end */}
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "0 12px calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 1100 }}>
-        <div style={{ background: "#0f172a", color: "#fff", borderRadius: 22, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, boxShadow: "0 -4px 24px rgba(0,0,0,.45)" }}>
+        <div style={{ background: C.panel, color: C.text, borderRadius: 22, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, boxShadow: "0 -4px 24px rgba(0,0,0,.45)" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             {prog && !arrived ? (
               <div style={{ display: "flex", gap: 18, alignItems: "baseline", flexWrap: "wrap" }}>
-                <div style={{ fontWeight: 900, fontSize: 22, color: "#4ade80" }}>{fmtMin(prog.remS)}</div>
-                <div style={{ fontSize: 14, color: "#cbd5e1", fontWeight: 700 }}>{fmtDist(prog.remM)}</div>
-                <div style={{ fontSize: 14, color: "#94a3b8" }}>Arrive {eta}</div>
+                <div style={{ fontWeight: 900, fontSize: 22, color: C.good }}>{fmtMin(prog.remS)}</div>
+                <div style={{ fontSize: 14, color: C.sub, fontWeight: 700 }}>{fmtDist(prog.remM)}</div>
+                <div style={{ fontSize: 14, color: C.muted }}>Arrive {eta}</div>
               </div>
             ) : (
-              <div style={{ fontSize: 14, color: "#cbd5e1" }}>{arrived ? "You are at your destination" : "Starting…"}</div>
+              <div style={{ fontSize: 14, color: C.sub }}>{arrived ? "You are at your destination" : "Starting…"}</div>
             )}
-            <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>To {D.name}</div>
+            <div style={{ fontSize: 12, color: C.muted, marginTop: 4, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>To {D.name}</div>
           </div>
           <button onClick={() => onExit && onExit()} style={{ background: arrived ? "#15803d" : "#dc2626", color: "#fff", border: "none", borderRadius: 28, padding: "13px 22px", fontWeight: 800, fontSize: 14, cursor: "pointer", flexShrink: 0 }}>
             {arrived ? "Done" : "End"}
