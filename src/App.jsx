@@ -8879,8 +8879,7 @@ function VehicleDetail({ go, vehicle, user, onEdit, onDelete, onSetDefault, onSt
                 <div style={{ fontSize:10,color:"rgba(255,255,255,0.4)",marginTop:2 }}>CO₂ Avoided</div>
               </div>
             </div>
-           
-            </div>
+   
           </div>
         </div>
 
