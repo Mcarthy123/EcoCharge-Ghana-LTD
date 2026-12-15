@@ -912,7 +912,4 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
     </div>
   );
 }
-
-  );
-}
-export { haversine, fmtKm, ... , BLUE };
+export { haversine, fmtKm, fmtMin, fmtGHS, boltSvg, chargerSummary, plugInfo, makePalette, isDarkTheme, getRoute, BLUE };
