@@ -1181,7 +1181,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
           { headers:{ apikey:SUPABASE_ANON, Authorization:`Bearer ${getToken()}` }});
         const data = await res.json();
         const v = Array.isArray(data) ? data[0] : null;
-        if (v) { const c = calcVehicleCompletion(v); if (c.pct < 100) setVehicleReminder({ ...c, id:v.id }); }
+        if (v) { const c = calcVehicleCompletion(v); if (c.pct < 100) setVehicleReminder({ ...c, id:v.id, missing:[!v.registration_number&&"Registration number",!v.vin&&"VIN",!v.mileage_km&&"Mileage",!v.battery_health_pct&&"Battery health"].filter(Boolean) }); }
       } catch(e) {}
     })();
   }, [user?.id]);
@@ -1301,8 +1301,8 @@ function Home({ go,stations,setStation,user,onMenu }) {
               <i className="fas fa-car" style={{ fontSize:13,color:T.green }}/>
               <span style={{ fontSize:11,fontWeight:800,color:T.green,letterSpacing:0.5,textTransform:"uppercase" }}>{vehicleReminder.pct}% Complete</span>
             </div>
-            <div style={{ fontWeight:900,fontSize:22,color:T.text,marginBottom:8,lineHeight:1.2 }}>Complete Your Profile</div>
-            <div style={{ fontSize:12,color:T.mutedLight,lineHeight:1.6,marginBottom:16 }}>Add the rest of your vehicle details for better charging recommendations.</div>
+            <div style={{ fontWeight:900,fontSize:22,color:T.text,marginBottom:8,lineHeight:1.2 }}>Complete Your Vehicle</div>
+            <div style={{ fontSize:12,color:T.mutedLight,lineHeight:1.6,marginBottom:16 }}>Still needed: {(vehicleReminder.missing||[]).join(" · ")}</div>
            <button onClick={()=>{ try{ localStorage.setItem("eco_open_vehicle_edit", String(vehicleReminder.id)); }catch(e){} go("myvehicles"); }} className="tap"
               style={{ background:`linear-gradient(135deg,${T.green},${T.greenDark})`,border:"none",borderRadius:24,padding:"11px 20px",fontSize:13,fontWeight:800,color:"#000",cursor:"pointer",fontFamily:"inherit",display:"inline-flex",alignItems:"center",gap:8 }}>
               <i className="fas fa-car"/> Complete <i className="fas fa-arrow-right" style={{ fontSize:11 }}/>
