@@ -16,7 +16,7 @@
 // - Battery is shown only if the driver has set it in the AI assistant.
 // ============================================================
 import { useState, useEffect, useRef, useMemo } from "react";
-import { createPortal } from "react-dom";
+import { createPortal } from "react-dom"; import NavigationScreen from "./NavigationScreen.jsx";
 
 const BLUE = "#2563eb";
 const INK = "#0f172a";
@@ -235,7 +235,7 @@ const IconBtn = ({ children, onClick, label, style, P }) => (
 );
 
 // ── DETAILS PAGE ───────────────────────────────────────────────
-function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, onClose, onReserve, ctx, P, userId }) {
+function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, onClose, onReserve, onNavigate, ctx, P, userId }) {
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [myRating, setMyRating] = useState(0);
@@ -500,7 +500,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           style={{ background: P.tile, color: P.text, border: "none", borderRadius: 30, padding: "13px 18px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
           Reserve
         </button>
-        <a href={navUrl} target="_blank" rel="noopener noreferrer"
+        <a href={navUrl} onClick={(e) => { e.preventDefault(); onNavigate && onNavigate({ name: s.name, lat: Number(s.lat), lng: Number(s.lng) }); }} target="_blank" rel="noopener noreferrer"
           style={{ display: "flex", alignItems: "center", gap: 8, background: BLUE, color: "#fff", borderRadius: 30, padding: "13px 22px", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>
           Directions <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z" /></svg>
         </a>
@@ -573,7 +573,7 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
   const [ratings, setRatings] = useState({});
   const [selectedId, setSelectedId] = useState(null);
   const [routes, setRoutes] = useState({});
-  const [detail, setDetail] = useState(null);
+  const [detail, setDetail] = useState(null); const [navDest, setNavDest] = useState(null);
   const [vehicle, setVehicle] = useState(null);
   const [mapReady, setMapReady] = useState(false);
   const [placeName, setPlaceName] = useState("");
@@ -890,7 +890,7 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
                     style={{ width: 40, height: 40, borderRadius: "50%", background: P.sheet, border: `1px solid ${P.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
                     <CalendarIcon color={P.muted} size={18} />
                   </button>
-                  <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} target="_blank" rel="noopener noreferrer" aria-label="Directions" onClick={(e) => e.stopPropagation()}
+                  <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} target="_blank" rel="noopener noreferrer" aria-label="Directions" onClick={(e) => { e.stopPropagation(); e.preventDefault(); setNavDest({ name: s.name, lat: Number(s.lat), lng: Number(s.lng) }); }}
                     style={{ width: 40, height: 40, borderRadius: "50%", background: BLUE, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z" /></svg>
                   </a>
@@ -902,11 +902,11 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
         </div>
       )}
 
-      {detailStation && (
+      {navDest && createPortal(<NavigationScreen T={T} dest={navDest} onExit={() => setNavDest(null)} />, document.body)}{detailStation && (
         <StationSheet
           P={P} userId={user?.id || null} s={detailStation} rows={chargers[detailStation.id] || []} summary={ratings[String(detailStation.id)] || null}
           route={routes[detailStation.id] || null} distanceKm={detailStation.distanceKm}
-          battery={battery} vehicle={vehicle} ctx={ctx} onReserve={onReserve} onClose={() => setDetail(null)}
+          battery={battery} vehicle={vehicle} ctx={ctx} onReserve={onReserve} onNavigate={(d) => { setDetail(null); setNavDest(d); }} onClose={() => setDetail(null)}
         />
       )}
     </div>
