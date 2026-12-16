@@ -196,7 +196,7 @@ const useSolarData = (lat=7.9465, lng=-1.0232) => {
           updated:    new Date().toLocaleTimeString("en-GH",{ hour:"2-digit",minute:"2-digit" }),
         });
       } catch(e) {
-        setSolar({ radiation:650,direct:500,diffuse:150,cloudCover:20,sunshine:45,efficiency:65,updated:"--:--" });
+        setSolar(null);
       }
       setLoading(false);
     };
@@ -1110,7 +1110,7 @@ function MapScreen({ go,stations,setStation }) {
   );
 }
 
-function SolarWidget() {
+function SolarWidget({ compact }) {
   const { solar, loading } = useSolarData(7.9465, -1.0232);
   const getStrength = (r) => {
     if (r > 700) return { label:"Excellent", color:"#4ade80" };
@@ -1118,7 +1118,7 @@ function SolarWidget() {
     if (r > 200) return { label:"Moderate",  color:"#f97316" };
     return { label:"Low", color:"#6b7280" };
   };
-  const strength = solar ? getStrength(solar.radiation) : null;
+  const strength = solar ? getStrength(solar.radiation) : null; if (compact) { if (!strength) return null; return (<div style={{ margin:"0 14px 14px",background:T.highlightAmber,borderRadius:14,padding:"10px 14px",border:"1px solid rgba(251,191,36,0.2)",display:"flex",alignItems:"center",gap:10 }}><i className="fas fa-sun" style={{ fontSize:14,color:T.yellow }}/><div style={{ fontSize:12,fontWeight:700,color:T.text,flex:1 }}>Solar now: <span style={{ color:strength.color }}>{strength.label}</span> · {solar.radiation} W/m²</div><div style={{ fontSize:10,color:T.muted }}>Ghana · {solar.updated}</div></div>); }
   return (
     <div style={{ margin:"0 14px 16px",background:T.highlightAmber,borderRadius:18,padding:"16px",border:`1px solid rgba(251,191,36,0.2)` }}>
       <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 }}>
@@ -1423,7 +1423,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
         )}
       </div>
 
-      <SolarWidget/>
+      <SolarWidget compact />
 
       <div style={{ height:90 }}/>
       <Nav active="Home" go={go}/>
