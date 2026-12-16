@@ -25,7 +25,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import NearestChargers from "./NearestChargers.jsx";
 import PlannerHome from "./PlannerHome.jsx";
-import TripResults from "./TripResults.jsx";
+import TripResults from "./TripResults.jsx"; import { openNavigation } from "./NavigationScreen.jsx";
 
 // ── SHARED CONSTANTS ─────────────────────────────────────────
 const CONSUMPTION_DEFAULTS = {
@@ -449,7 +449,7 @@ const AIEngine = {
   // Honest "at a glance" snapshot for the hub hero card.
   // Deliberately avoids fabricated precision (no fake confidence %, no fake exact clock time)
   // — everything here is directly derivable from real battery/distance/station data.
-  statusSnapshot({ batteryPct, remainingRangeKm, nearestStations }) {
+  statusSnapshot({ batteryPct, remainingRangeKm, nearestStations, isPhev }) {
     const status = batteryPct >= 60 ? { label:"Excellent", color:"green" }
       : batteryPct >= 35 ? { label:"Good", color:"green" }
       : batteryPct >= 15 ? { label:"Fair", color:"yellow" }
@@ -466,7 +466,7 @@ const AIEngine = {
     }
 
     let action;
-    if (batteryPct <= 15) action = "Charge now.";
+    if (isPhev) { risk = { label:"Low", color:"green" }; action = batteryPct <= 35 ? "Electric range is low. Your engine covers the rest, but charging is cheaper." : "Electric charge is fine for local driving."; } else if (batteryPct <= 15) action = "Charge now.";
     else if (risk.label === "High") action = "Charge soon — you're close to your safe range limit.";
     else if (batteryPct <= 35) action = "No urgent need, but plan a charge in the next few hours.";
     else action = "No charging needed for now — battery comfortably covers typical local driving.";
@@ -931,7 +931,7 @@ function StationDetailSheet({ stop, onClose, data }) {
             <div style={{ fontWeight:800,fontSize:20 }}>{Number.isFinite(stop.pricePerKwh) ? fmtGHS(stop.pricePerKwh) : "Price not listed"}{Number.isFinite(stop.pricePerKwh) && <span style={{ fontSize:12,fontWeight:500,color:"#64748b" }}> /kWh{stop.priceIsDefault ? " (est.)" : ""}</span>}</div>
             {Number.isFinite(stop.cost) && <div style={{ fontSize:11,color:"#64748b" }}>≈ {fmtGHS(stop.cost)} for this charge (est.)</div>}
           </div>
-          <a href={navUrl} target="_blank" rel="noopener noreferrer"
+          <a href={navUrl} onClick={(e) => { e.preventDefault(); openNavigation({ name: stop.name, lat: Number(stop.lat), lng: Number(stop.lng) }); }} target="_blank" rel="noopener noreferrer"
             style={{ display:"flex",alignItems:"center",gap:8,background:MAP_BLUE,color:"#fff",borderRadius:30,padding:"13px 24px",fontWeight:800,fontSize:14,textDecoration:"none" }}>
             Directions <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z"/></svg>
           </a>
@@ -1119,7 +1119,7 @@ function RouteMap({ T, route, stops, currentPos, destination, origin, data, titl
                     {Number.isFinite(st.arrivalBatteryPct) ? ` · arrive ${st.arrivalBatteryPct}% (est.)` : ""}
                   </div>
                 </div>
-                <a href={`https://www.google.com/maps/dir/?api=1&destination=${st.lat},${st.lng}`} target="_blank" rel="noopener noreferrer" aria-label="Navigate" onClick={e=>e.stopPropagation()}
+                <a href={`https://www.google.com/maps/dir/?api=1&destination=${st.lat},${st.lng}`} target="_blank" rel="noopener noreferrer" aria-label="Navigate" onClick={e=>{ e.stopPropagation(); e.preventDefault(); openNavigation({ name: st.name, lat: Number(st.lat), lng: Number(st.lng) }); }}
                   style={{ width:42,height:42,borderRadius:"50%",background:MAP_BLUE,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,textDecoration:"none" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z"/></svg>
                 </a>
@@ -1324,7 +1324,7 @@ function DriverAssistantHub({ go, user, stations, T, getToken, SUPABASE_URL, SUP
         {tab==="assistant" && (
           <>
             {(() => {
-              const snap = AIEngine.statusSnapshot({ batteryPct: battery.pct, remainingRangeKm, nearestStations: nearby });
+              const snap = AIEngine.statusSnapshot({ batteryPct: battery.pct, remainingRangeKm, nearestStations: nearby, isPhev: selectedVehicle?.powertrain === "phev" });
               const colorMap = { green:T.green, yellow:T.yellow, red:T.red, muted:T.muted };
               return (
                 <GlassCard T={T} style={{ padding:20, marginBottom:16 }}>
