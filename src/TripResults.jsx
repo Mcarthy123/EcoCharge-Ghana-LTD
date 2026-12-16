@@ -12,7 +12,7 @@
 // - Arrival time and battery on arrival are estimates, not guarantees.
 // - Battery is the level the driver set; the car does not report it.
 // ============================================================
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react"; import { openNavigation } from "./NavigationScreen.jsx";
 
 const BLUE = "#2563eb";
 const INK = "#0f172a";
@@ -257,7 +257,7 @@ export default function TripResults({ trip, fromPlace, toPlace, vehicle, battery
                       </div>
                       <div style={{ display: "flex", gap: 8 }}>
                         <button onClick={() => onReserve && onReserve({ station: s, vehicle, suggestedArrivalTime: s.arrivalClockTime, suggestedDurationMin: s.chargeMinutes })} style={{ flex: 1, background: "#fff", color: INK, border: "none", borderRadius: 30, padding: "11px", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>Reserve</button>
-                        <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textAlign: "center", background: BLUE, color: "#fff", borderRadius: 30, padding: "11px", fontWeight: 800, fontSize: 13, textDecoration: "none" }}>Directions</a>
+                        <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} onClick={(e) => { e.preventDefault(); openNavigation({ name: s.name, lat: Number(s.lat), lng: Number(s.lng) }); }} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textAlign: "center", background: BLUE, color: "#fff", borderRadius: 30, padding: "11px", fontWeight: 800, fontSize: 13, textDecoration: "none" }}>Directions</a>
                       </div>
                     </div>
                   ))}
