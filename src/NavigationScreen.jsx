@@ -7,7 +7,7 @@
 // - Works while the app is open and the screen is on. A web app cannot keep navigating
 //   with the screen locked or the app in the background (that needs the store app later).
 // - Voice uses the phone's built-in speech. Map is north-up and follows the car.
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react"; import { createRoot } from "react-dom/client";
 
 const BLUE = "#2563eb";
 const ROUTE_URL = "https://router.project-osrm.org/route/v1/driving";
@@ -117,7 +117,7 @@ const progressOn = (route, here, startIdx) => {
   return { idx: i, up, dNext, remM, remS };
 };
 
-export const __nav = { haversineM, fmtDist, fmtMin, stepText, nearestDistM, progressOn };
+export const openNavigation = (dest, dark) => { const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host); const close = () => { root.unmount(); host.remove(); }; root.render(<NavigationScreen dest={dest} dark={dark} onExit={close} />); }; export const __nav = { haversineM, fmtDist, fmtMin, stepText, nearestDistM, progressOn };
 
 const Arrow = ({ rot = 0, size = 40, color = "#fff" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" style={{ transform: "rotate(" + rot + "deg)", transition: "transform .2s" }}>
