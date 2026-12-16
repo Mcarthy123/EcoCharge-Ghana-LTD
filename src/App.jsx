@@ -14,7 +14,7 @@ import CompatibleChargers from "./CompatibleChargers";
 import FamilySharing from "./FamilySharing";
 import FleetDashboard from "./FleetDashboard";
 import QuickConnect from "./QuickConnect";
-import NearestChargers from "./NearestChargers"; import NearbyStationsList from "./NearbyStationsList.jsx";
+import NearestChargers from "./NearestChargers"; import NearbyStationsList from "./NearbyStationsList.jsx"; import ChargingNowView from "./ChargingNowView.jsx";
 
 const SUPABASE_URL  = import.meta.env.VITE_SUPABASE_URL        || "";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY   || "";
@@ -2657,7 +2657,7 @@ if (isFutureReservation) return (
     </div>
   );
 
-if (phase === 'charging' || phase === 'stopping') return (
+if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T} phase={phase} station={b.station} city={b.city} chargerId={b.charger_id} vehicle={vehicleDetails} elapsed={elapsed} liveKwh={liveKwh} livePower={livePower} costSoFar={costSoFar} startPct={startBatteryPct} simulated={!realtimeData} sessionId={sessionId} onStop={stopCharging} onBack={()=>go("home")} helpHref={`mailto:${CONTACT_INFO.email}`} bell={user?.id ? <UnreadBadge userId={user.id}/> : null} onBell={()=>go("notifications")} nav={<Nav active="Sessions" go={go}/>} />); if (false) return (
     <div style={{ display:'flex',flexDirection:'column',height:'100%',background:T.bg }}>
       <div style={{ padding:'calc(16px + env(safe-area-inset-top, 34px)) 18px 16px',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:`1px solid ${T.border}`,flexShrink:0,gap:10 }}>
         <button onClick={()=>go("home")} className="tap" style={{ background:"none",border:"none",cursor:"pointer",padding:4 }}>
