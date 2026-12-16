@@ -14,7 +14,7 @@ import CompatibleChargers from "./CompatibleChargers";
 import FamilySharing from "./FamilySharing";
 import FleetDashboard from "./FleetDashboard";
 import QuickConnect from "./QuickConnect";
-import NearestChargers from "./NearestChargers";
+import NearestChargers from "./NearestChargers"; import NearbyStationsList from "./NearbyStationsList.jsx";
 
 const SUPABASE_URL  = import.meta.env.VITE_SUPABASE_URL        || "";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY   || "";
@@ -1395,7 +1395,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
           <div style={{ fontWeight:800,fontSize:17,color:T.text }}>Nearby Stations</div>
           <button onClick={()=>go("detail")} className="tap" style={{ background:"none",border:"none",color:T.green,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit" }}>View all</button>
         </div>
-        {(search?filtered:stations).slice(0,3).map((s,idx)=>{
+        <NearbyStationsList T={T} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} search={search} onOpen={()=>go("map")} />{[].map((s,idx)=>{
           const kw=Math.round((s.solar||80)*1.5);
           const stationImgs=["/station1.jpg","/station2.jpg","/station3.jpg"];
           return (
