@@ -24,7 +24,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import NearestChargers from "./NearestChargers.jsx";
-import PlannerHome from "./PlannerHome.jsx";
+import PlannerHome from "./PlannerHome.jsx"; import * as VehicleLink from "./VehicleLink.js";
 import TripResults from "./TripResults.jsx"; import { openNavigation } from "./NavigationScreen.jsx"; import PlannerMapInput from "./PlannerMapInput.jsx";
 
 // ── SHARED CONSTANTS ─────────────────────────────────────────
@@ -1208,7 +1208,7 @@ function BatteryUpdateModal({ T, currentPct, onClose, onSave }) {
 
 // ── MODE 2 — SMART DRIVER ASSISTANT HUB (default landing) ─────────
 function DriverAssistantHub({ go, user, stations, T, getToken, SUPABASE_URL, SUPABASE_ANON, vehicles, selectedVehicle, setSelectedVehicle, onPlanTrip, onReserve }) {
-  const [battery, setBattery] = useState(DriverAssistantService.loadBatteryState());
+  const [battery, setBattery] = useState(DriverAssistantService.loadBatteryState()); useEffect(() => VehicleLink.subscribe((s) => setBattery({ pct: s.pct, updatedAt: s.updatedAt })), []);
   const [showBatteryModal, setShowBatteryModal] = useState(false);
   const [currentPos, setCurrentPos] = useState(null);
   const [locError, setLocError] = useState("");
@@ -1542,7 +1542,7 @@ function TripPlannerFlow({ go, onBack, user, stations, T, getToken, SUPABASE_URL
    const startTrip = () => {
     setStep("trip");
     setNextStopIdx(0);
-    watchIdRef.current = GoogleMapsService.watchPosition((pos) => setCurrentPos(pos), () => {});
+    watchIdRef.current = GoogleMapsService.watchPosition((pos) => setCurrentPos(pos), () => {}); VehicleLink.startTracking("trip");
     TripLogService.start({
       userId: user?.id, vehicleId: selectedVehicle?.id,
       originLabel: fromPlace?.label, destinationLabel: toPlace?.label,
@@ -1553,7 +1553,7 @@ function TripPlannerFlow({ go, onBack, user, stations, T, getToken, SUPABASE_URL
 
    const endTrip = () => {
     GoogleMapsService.clearWatch(watchIdRef.current);
-    watchIdRef.current = null;
+    watchIdRef.current = null; VehicleLink.stopTracking("trip");
     if (tripRecordId) {
       const arrivedAtDestination = currentPos && toPlace
         ? haversine(currentPos.lat, currentPos.lng, toPlace.lat, toPlace.lng) <= 2
@@ -1564,7 +1564,7 @@ function TripPlannerFlow({ go, onBack, user, stations, T, getToken, SUPABASE_URL
     setStep("results");
   };
 
-  useEffect(()=>()=>{ GoogleMapsService.clearWatch(watchIdRef.current); }, []);
+  useEffect(()=>()=>{ GoogleMapsService.clearWatch(watchIdRef.current); VehicleLink.stopTracking("trip"); }, []);
 
   const distToNextStop = (() => {
     if (!trip?.stops?.[nextStopIdx] || !currentPos) return null;
