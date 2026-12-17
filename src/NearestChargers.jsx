@@ -16,7 +16,7 @@
 // - Battery is shown only if the driver has set it in the AI assistant.
 // ============================================================
 import { useState, useEffect, useRef, useMemo } from "react";
-import { createPortal } from "react-dom"; import NavigationScreen from "./NavigationScreen.jsx";
+import { createPortal } from "react-dom"; import NavigationScreen from "./NavigationScreen.jsx"; import ChargeNowSheet from "./ChargeNowSheet.jsx";
 
 const BLUE = "#2563eb";
 const INK = "#0f172a";
@@ -235,7 +235,7 @@ const IconBtn = ({ children, onClick, label, style, P }) => (
 );
 
 // ── DETAILS PAGE ───────────────────────────────────────────────
-function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, onClose, onReserve, onNavigate, ctx, P, userId }) {
+function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, onClose, onReserve, onNavigate, onChargeNow, ctx, P, userId }) {
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [myRating, setMyRating] = useState(0);
@@ -500,7 +500,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           style={{ background: P.tile, color: P.text, border: "none", borderRadius: 30, padding: "13px 18px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
           Reserve
         </button>
-        <a href={navUrl} onClick={(e) => { e.preventDefault(); onNavigate && onNavigate({ name: s.name, lat: Number(s.lat), lng: Number(s.lng) }); }} target="_blank" rel="noopener noreferrer"
+        <button onClick={() => onChargeNow && onChargeNow({ station: s, rows, vehicle })} style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 30, padding: "13px 16px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>Charge now</button><a href={navUrl} onClick={(e) => { e.preventDefault(); onNavigate && onNavigate({ name: s.name, lat: Number(s.lat), lng: Number(s.lng) }); }} target="_blank" rel="noopener noreferrer"
           style={{ display: "flex", alignItems: "center", gap: 8, background: BLUE, color: "#fff", borderRadius: 30, padding: "13px 22px", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>
           Directions <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z" /></svg>
         </a>
@@ -555,7 +555,7 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
 }
 
 // ── MAIN SCREEN ────────────────────────────────────────────────
-export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPABASE_ANON, onReserve, onBack, onPlanTrip, bottomOffset = 0 }) {
+export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPABASE_ANON, onReserve, onChargeNow, onBack, onPlanTrip, bottomOffset = 0 }) {
   const dark = isDarkTheme(T);
   const P = makePalette(dark);
   const ctx = useMemo(() => ({ SUPABASE_URL, SUPABASE_ANON, getToken }), [SUPABASE_URL, SUPABASE_ANON, getToken]);
@@ -573,7 +573,7 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
   const [ratings, setRatings] = useState({});
   const [selectedId, setSelectedId] = useState(null);
   const [routes, setRoutes] = useState({});
-  const [detail, setDetail] = useState(null); const [navDest, setNavDest] = useState(null);
+  const [detail, setDetail] = useState(null); const [navDest, setNavDest] = useState(null); const [chargeFor, setChargeFor] = useState(null);
   const [vehicle, setVehicle] = useState(null);
   const [mapReady, setMapReady] = useState(false);
   const [placeName, setPlaceName] = useState("");
@@ -886,7 +886,7 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
                     <div style={{ fontSize: 10, color: P.subtle }}>Location</div>
                     <div style={{ fontSize: 13, fontWeight: 700, color: P.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.address || s.city || s.name}</div>
                   </div>
-                  <button onClick={(e) => { e.stopPropagation(); onReserve && onReserve({ station: s, vehicle }); }} aria-label="Reserve"
+                  <button onClick={(e) => { e.stopPropagation(); setChargeFor({ station: s, rows: chargers[s.id] || [], vehicle }); }} aria-label="Charge now" style={{ width: 40, height: 40, borderRadius: "50%", background: BLUE, border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></svg></button><button onClick={(e) => { e.stopPropagation(); onReserve && onReserve({ station: s, vehicle }); }} aria-label="Reserve"
                     style={{ width: 40, height: 40, borderRadius: "50%", background: P.sheet, border: `1px solid ${P.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
                     <CalendarIcon color={P.muted} size={18} />
                   </button>
@@ -902,11 +902,11 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
         </div>
       )}
 
-      {navDest && createPortal(<NavigationScreen T={T} dest={navDest} onExit={() => setNavDest(null)} />, document.body)}{detailStation && (
+      {chargeFor && createPortal(<ChargeNowSheet station={chargeFor.station} rows={chargeFor.rows} P={P} BLUE={BLUE} userId={user?.id} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} onClose={() => setChargeFor(null)} onStart={(w) => { setChargeFor(null); onChargeNow && onChargeNow(w); }} />, document.body)}{navDest && createPortal(<NavigationScreen T={T} dest={navDest} onExit={() => setNavDest(null)} />, document.body)}{detailStation && (
         <StationSheet
           P={P} userId={user?.id || null} s={detailStation} rows={chargers[detailStation.id] || []} summary={ratings[String(detailStation.id)] || null}
           route={routes[detailStation.id] || null} distanceKm={detailStation.distanceKm}
-          battery={battery} vehicle={vehicle} ctx={ctx} onReserve={onReserve} onNavigate={(d) => { setDetail(null); setNavDest(d); }} onClose={() => setDetail(null)}
+          battery={battery} vehicle={vehicle} ctx={ctx} onReserve={onReserve} onNavigate={(d) => { setDetail(null); setNavDest(d); }} onChargeNow={(x) => { setDetail(null); setChargeFor(x); }} onClose={() => setDetail(null)}
         />
       )}
     </div>
