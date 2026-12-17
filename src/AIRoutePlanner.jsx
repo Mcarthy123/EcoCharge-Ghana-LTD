@@ -25,7 +25,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import NearestChargers from "./NearestChargers.jsx";
 import PlannerHome from "./PlannerHome.jsx";
-import TripResults from "./TripResults.jsx"; import { openNavigation } from "./NavigationScreen.jsx";
+import TripResults from "./TripResults.jsx"; import { openNavigation } from "./NavigationScreen.jsx"; import PlannerMapInput from "./PlannerMapInput.jsx";
 
 // ── SHARED CONSTANTS ─────────────────────────────────────────
 const CONSUMPTION_DEFAULTS = {
@@ -1582,7 +1582,7 @@ function TripPlannerFlow({ go, onBack, user, stations, T, getToken, SUPABASE_URL
     return near && near.distanceKm <= 5 ? { lat: near.lat, lng: near.lng, name: near.name, distKm: near.distanceKm, isDestination: false } : null;
   })();
 
-  if (step === "input") return (
+  if (step === "input") return (<PlannerMapInput T={T} go={go} onBack={onBack} stations={stations} fromPlace={fromPlace} setFromPlace={setFromPlace} toPlace={toPlace} setToPlace={setToPlace} useMyLocation={useMyLocation} vehicles={vehicles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} batteryPct={batteryPct} setBatteryPct={setBatteryPct} preference={preference} setPreference={setPreference} error={error} planJourney={planJourney} SearchInput={PlaceSearchInput} />); if (false) return (
     <div style={{ display:"flex",flexDirection:"column",height:"100%",background:T.bg }}>
            <div style={{ padding:"calc(14px + env(safe-area-inset-top,34px)) 18px 14px",display:"flex",alignItems:"center",gap:12,borderBottom:`1px solid ${T.border}`,background:T.bg }}>
         <button onClick={onBack} className="tap" style={{ background:"none",border:"none",cursor:"pointer",padding:4 }}>
