@@ -2213,7 +2213,7 @@ function QRScreen({ go, booking, setBooking, user }) {
     { icon:"fa-couch",       label:"Waiting Lounge" },
     { icon:"fa-car",         label:"Car Wash"    },
   ];
-  const [realtimeData, setRealtimeData] = useState(null);
+  const [realtimeData, setRealtimeData] = useState(null); useEffect(() => { if (phase === 'charging' && booking?.walkin && booking?.price_per_kwh != null && walletBal != null && costSoFar >= walletBal / 100) stopCharging(); }, [costSoFar, phase]); const walkDoneRef = useRef(false); walkDoneRef.current = !!(booking?.walkin && phase === 'completed'); useEffect(() => () => { if (walkDoneRef.current) setBooking(null); }, []);
   const [estRemaining, setEstRemaining] = useState(null);
   const [powerHistory, setPowerHistory] = useState([]);
   const [realtimeSub,  setRealtimeSub]  = useState(null);
@@ -2235,7 +2235,7 @@ function QRScreen({ go, booking, setBooking, user }) {
         if (prev) return prev;
         const newKwh  = +(liveKwh + 0.00055).toFixed(4);
         const newPow  = +(6.8 + Math.random()*1.4).toFixed(2);
-        const newCost = +(costSoFar + 0.000472).toFixed(4);
+        const newCost = +(costSoFar + (b.price_per_kwh != null ? 0.00055 * b.price_per_kwh : (b.walkin ? 0 : 0.000472))).toFixed(4);
         setLiveKwh(newKwh);
         setLivePower(newPow);
         setCostSoFar(newCost);
@@ -2341,7 +2341,7 @@ function QRScreen({ go, booking, setBooking, user }) {
       await new Promise(r => setTimeout(r, 300));
 
       step("wallet", null, "Checking wallet balance...");
-      const requiredPesewas = (b.amount || 175) * 100;
+      const requiredPesewas = b.walkin ? 500 : (b.amount || 175) * 100;
       const balance = await loadWallet();
       if (balance !== null && balance < requiredPesewas) {
         step("wallet", false, `Insufficient balance. Have: GH₵${(balance/100).toFixed(2)}, Need: GH₵${(requiredPesewas/100).toFixed(2)}`);
@@ -2405,9 +2405,9 @@ function QRScreen({ go, booking, setBooking, user }) {
             body: JSON.stringify({
               id: newSessionId, session_ref: b.reference, transaction_id: newTxId,
               charger_id: chargerId, connector_id: 1, user_id: user?.id || null,
-              booking_ref: b.reference, id_tag: user?.id || b.reference,
+              booking_ref: b.walkin ? null : b.reference, id_tag: user?.id || b.reference,
               status: "Charging", vehicle_type: b.vehicle, vehicle_id: b.vehicle_id || null, meter_start: 0,
-              rate_per_kwh: 85, base_fee: 500, started_at: new Date().toISOString(), authorized_at: new Date().toISOString(),
+              rate_per_kwh: b.price_per_kwh != null ? Math.round(b.price_per_kwh * 100) : null, base_fee: null, started_at: new Date().toISOString(), authorized_at: new Date().toISOString(),
             })
           });
         } catch(e) { console.error("Session create error:", e); }
@@ -2657,7 +2657,7 @@ if (isFutureReservation) return (
     </div>
   );
 
-if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T} phase={phase} station={b.station} city={b.city} chargerId={b.charger_id} vehicle={vehicleDetails} elapsed={elapsed} liveKwh={liveKwh} livePower={livePower} costSoFar={costSoFar} startPct={startBatteryPct} simulated={!realtimeData} sessionId={sessionId} onStop={stopCharging} onBack={()=>go("home")} helpHref={`mailto:${CONTACT_INFO.email}`} bell={user?.id ? <UnreadBadge userId={user.id}/> : null} onBell={()=>go("notifications")} nav={<Nav active="Sessions" go={go}/>} />); if (false) return (
+if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T} phase={phase} station={b.station} city={b.city} chargerId={b.charger_id} vehicle={vehicleDetails} elapsed={elapsed} liveKwh={liveKwh} livePower={livePower} costSoFar={costSoFar} startPct={startBatteryPct} simulated={!realtimeData} priceKnown={!(booking?.walkin && booking?.price_per_kwh == null)} balanceLeft={booking?.walkin && booking?.price_per_kwh != null && walletBal != null ? Math.max(0, walletBal / 100 - costSoFar) : null} sessionId={sessionId} onStop={stopCharging} onBack={()=>go("home")} helpHref={`mailto:${CONTACT_INFO.email}`} bell={user?.id ? <UnreadBadge userId={user.id}/> : null} onBell={()=>go("notifications")} nav={<Nav active="Sessions" go={go}/>} />); if (false) return (
     <div style={{ display:'flex',flexDirection:'column',height:'100%',background:T.bg }}>
       <div style={{ padding:'calc(16px + env(safe-area-inset-top, 34px)) 18px 16px',display:'flex',alignItems:'center',justifyContent:'space-between',borderBottom:`1px solid ${T.border}`,flexShrink:0,gap:10 }}>
         <button onClick={()=>go("home")} className="tap" style={{ background:"none",border:"none",cursor:"pointer",padding:4 }}>
@@ -9854,7 +9854,7 @@ useEffect(()=>{
     editprofile:    <EditProfileScreen go={goSecure} user={user} setUser={setUser}/>,
     vehicleonboarding: <VehicleOnboardingScreen go={go} user={user}/>,
     home:           <Home {...props}/>,
-    map:            <NearestChargers user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} bottomOffset={100} onBack={()=>go("home")} onPlanTrip={()=>goSecure("routeplanner")} onReserve={(intent)=>{ setPendingReservation(intent); goSecure("reservations"); }}/>,
+    map:            <NearestChargers user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} bottomOffset={100} onChargeNow={(w)=>{ setBooking({ reference:"WALK-"+Date.now().toString(36).toUpperCase(), walkin:true, station:w.station.name, city:w.station.city||"", charger_id:w.charger.id, price_per_kwh:w.price, pay_method:"wallet", status:"confirmed", slot_time:new Date().toISOString(), amount:0, vehicle:"" }); goSecure("qr"); }} onBack={()=>go("home")} onPlanTrip={()=>goSecure("routeplanner")} onReserve={(intent)=>{ setPendingReservation(intent); goSecure("reservations"); }}/>,
     detail:         <Detail {...props}/>,
     chargerdetail:  <ChargerDetail {...props}/>,
     vehicles:       <Vehicles {...props}/>,
