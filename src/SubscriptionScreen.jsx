@@ -41,7 +41,7 @@ const TIERS = [
     tagline: "For smart EV drivers and home charger owners",
     highlight: true,
     perks: [
-      "AI Route Planner", "Home charger connection & remote start/stop", "Smart scheduling & home energy tracking", "Home alerts & notifications",
+      "AI Route Planner", "Home charger connection & remote start/stop", "Smart scheduling & home energy tracking", "Home alerts & notifications", "Home charger connection & remote start/stop", "Smart scheduling & home energy tracking", "Home alerts & notifications",
       "Unlimited reservations",
       "Battery intelligence & tips",
       "Charging history & analytics",
@@ -125,7 +125,7 @@ const TIERS = [
   },
 ];
 
-const fmtGHS = (n) => n === 0 ? "Free" : `GH₵${n}/mo`;
+const PRO_PRICES = { 1: 49, 3: 132, 12: 470 }; const fmtGHS = (n) => n === 0 ? "Free" : `GH₵${n}/mo`;
 const fmtPesewasGHS = (p) => p != null ? `GH₵${(p/100).toFixed(2)}` : "—";
 
 const Card = ({ T, children, style }) => (
@@ -152,7 +152,7 @@ const Header = ({ T, title, sub, onBack }) => (
 export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL, SUPABASE_ANON }) {
   const [sub, setSub] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [subscribing, setSubscribing] = useState(null); // tier id currently processing
+  const [months, setMonths] = useState(1); const [subscribing, setSubscribing] = useState(null); // tier id currently processing
   const [error, setError] = useState("");
 
   const loadSub = async () => {
@@ -176,7 +176,7 @@ export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL
     if (!user?.id || !user?.email) { setError("Please sign in first."); return; }
     setError("");
     setSubscribing(tier.id);
-    const amountPesewas = tier.priceGHS * 100;
+    const m = tier.id === "pro" ? months : 1; const amountPesewas = (tier.id === "pro" ? PRO_PRICES[m] : tier.priceGHS) * 100;
     const ref = `SUB-${tier.id.toUpperCase()}-${Date.now()}-${Math.random().toString(36).slice(2,7).toUpperCase()}`;
 
     try {
@@ -192,7 +192,7 @@ export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL
           }),
         });
       }
-      try { localStorage.setItem("eco_sub_pending", JSON.stringify({ ref, tier: tier.id, userId: user.id, amount: amountPesewas })); } catch(e) {}
+      try { localStorage.setItem("eco_sub_pending", JSON.stringify({ ref, tier: tier.id, userId: user.id, amount: amountPesewas, months: m })); } catch(e) {}
 
       if (OCPP_URL) {
         const initRes = await fetch(`${OCPP_URL}/api/payment/initialize`, {
@@ -254,7 +254,7 @@ export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL
           </div>
         )}
 
-        {TIERS.filter(t => t.id !== "home_plus").map(tier=>{
+       {TIERS.filter(t => t.id !== "home_plus").map(tier=>{
           const isCurrent = currentTierId === tier.id;
           return (
             <Card key={tier.id} T={T} style={{
@@ -269,10 +269,10 @@ export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL
                       <span style={{ background:`${T.green}1f`,color:T.green,fontSize:9,fontWeight:800,borderRadius:20,padding:"3px 8px",border:`1px solid ${T.green}44` }}>POPULAR</span>
                     )}
                   </div>
-                  <div style={{ fontSize:12,color:T.muted,marginTop:3 }}>{tier.tagline}</div>
+                  <div style={{ fontSize:12,color:T.muted,marginTop:3 }}>{tier.tagline}</div>{tier.id === "pro" && (<div style={{ display:"flex",gap:6,marginTop:10 }}>{[[1,"Monthly",""],[3,"3 months","Save 10%"],[12,"Annual","Save 20%"]].map(([m,l,sv])=>(<button key={m} onClick={()=>setMonths(m)} className="tap" style={{ flex:1,padding:"8px 4px",borderRadius:10,border:months===m?`1.5px solid ${T.green}`:`1px solid ${T.border}`,background:months===m?`${T.green}18`:"transparent",color:T.text,fontSize:11,fontWeight:700,cursor:"pointer",lineHeight:1.3 }}>{l}<div style={{ fontSize:9,color:T.green,fontWeight:700 }}>{sv}</div></button>))}</div>)}
                 </div>
               <div style={{ fontWeight:900,fontSize:20,color: tier.priceGHS===0 ? T.mutedLight : T.green,whiteSpace:"nowrap" }}>
-                  {tier.custom ? "Custom" : fmtGHS(tier.priceGHS)}
+                  
                 </div>
               </div>
 
