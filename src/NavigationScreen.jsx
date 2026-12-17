@@ -7,7 +7,7 @@
 // - Works while the app is open and the screen is on. A web app cannot keep navigating
 //   with the screen locked or the app in the background (that needs the store app later).
 // - Voice uses the phone's built-in speech. Map is north-up and follows the car.
-import { useState, useEffect, useRef } from "react"; import { createRoot } from "react-dom/client";
+import { useState, useEffect, useRef } from "react"; import { createRoot } from "react-dom/client"; import * as VehicleLink from "./VehicleLink.js";
 
 const BLUE = "#2563eb";
 const ROUTE_URL = "https://router.project-osrm.org/route/v1/driving";
@@ -216,7 +216,7 @@ export default function NavigationScreen({ T, dest, onExit, dark: darkProp }) {
     });
   }, [mapReady, dark]);
 
-  // ── keep the screen awake ──
+  // count the battery used while navigating (shared with trip mode)   useEffect(() => { VehicleLink.startTracking("nav"); return () => VehicleLink.stopTracking("nav"); }, []);    // ── keep the screen awake ──
   useEffect(() => {
     let lock = null;
     const ask = async () => { try { if (navigator.wakeLock && document.visibilityState === "visible") lock = await navigator.wakeLock.request("screen"); } catch (e) {} };
