@@ -9780,7 +9780,7 @@ useEffect(()=>{
             }
             if (verified && SUPABASE_URL) {
               const now = new Date();
-              const periodEnd = new Date(now.getTime() + 30*24*60*60*1000);
+              const periodEnd = new Date(now); periodEnd.setMonth(periodEnd.getMonth() + (Number(subPending.months) || 1));
               await fetch(SUPABASE_URL + '/rest/v1/subscriptions?payment_ref=eq.' + ref, {
                 method: 'PATCH',
                 headers: { apikey: SUPABASE_ANON, Authorization: 'Bearer ' + getToken(), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
