@@ -38,10 +38,10 @@ const TIERS = [
     id: "pro",
     name: "EcoCharge Pro",
     priceGHS: 49,
-    tagline: "For smart EV drivers",
+    tagline: "For smart EV drivers and home charger owners",
     highlight: true,
     perks: [
-      "AI Route Planner",
+      "AI Route Planner", "Home charger connection & remote start/stop", "Smart scheduling & home energy tracking", "Home alerts & notifications",
       "Unlimited reservations",
       "Battery intelligence & tips",
       "Charging history & analytics",
@@ -254,7 +254,7 @@ export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL
           </div>
         )}
 
-        {TIERS.map(tier=>{
+        {TIERS.filter(t => t.id !== "home_plus").map(tier=>{
           const isCurrent = currentTierId === tier.id;
           return (
             <Card key={tier.id} T={T} style={{
