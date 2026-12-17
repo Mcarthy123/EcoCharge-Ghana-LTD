@@ -32,7 +32,7 @@ function CarFallback({ color }) {
 
 export default function ChargingNowView({
   T, phase, station, city, chargerId, vehicle, elapsed, liveKwh, livePower, costSoFar,
-  startPct, simulated, sessionId, onStop, onBack, helpHref, bell, onBell, nav,
+  startPct, simulated, priceKnown = true, balanceLeft = null, sessionId, onStop, onBack, helpHref, bell, onBell, nav,
 }) {
   const [now] = useState(() => Date.now());
   useEffect(() => {
@@ -158,7 +158,7 @@ export default function ChargingNowView({
               <div style={stat}><div style={sLabel}>Charging speed</div><div style={sVal}>{Number(livePower || 0).toFixed(1)} kW</div></div>
               <div style={stat}><div style={sLabel}>Time elapsed</div><div style={sVal}>{mmss(elapsed || 0)}</div></div>
               <div style={stat}><div style={sLabel}>Energy delivered</div><div style={sVal}>{Number(liveKwh || 0).toFixed(2)} kWh</div></div>
-              <div style={stat}><div style={sLabel}>Est. cost</div><div style={sVal}>GH₵{Number(costSoFar || 0).toFixed(2)}</div></div>
+              <div style={stat}><div style={sLabel}>Est. cost</div><div style={sVal}>{priceKnown ? "GH₵" + Number(costSoFar || 0).toFixed(2) : "Price not listed"}</div></div>
             </div>
           </div>
           {pct == null && (
@@ -203,7 +203,7 @@ export default function ChargingNowView({
         </div>
 
         <div style={{ fontSize: 11, color: T.muted, textAlign: "center", lineHeight: 1.7, marginBottom: 16 }}>
-          Your wallet will be debited GH₵{Number(costSoFar || 0).toFixed(2)} when you stop.
+          {balanceLeft != null ? <span>Balance left: <b style={{ color: T.text }}>GH₵{Number(balanceLeft).toFixed(2)}</b>. Charging stops when it reaches zero.</span> : priceKnown ? "Your wallet will be debited GH₵" + Number(costSoFar || 0).toFixed(2) + " when you stop." : "This station has not listed a price yet, so no cost is shown."}
         </div>
 
         <button onClick={onStop} disabled={stopping} className="tap"
