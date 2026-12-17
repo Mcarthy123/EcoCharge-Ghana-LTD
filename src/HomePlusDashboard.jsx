@@ -673,7 +673,7 @@ export default function HomePlusDashboard({ go: goApp, user, T, getToken, SUPABA
   useEffect(()=>{
     if (!user?.id || !SUPABASE_URL) { setSubLoading(false); return; }
     (async()=>{
-      const data = await sbGet(SUPABASE_URL, SUPABASE_ANON, getToken, `subscriptions?user_id=eq.${user.id}&status=eq.active&tier=eq.home_plus&order=created_at.desc&limit=1`);
+      const data = await sbGet(SUPABASE_URL, SUPABASE_ANON, getToken, `subscriptions?user_id=eq.${user.id}&status=eq.active&tier=in.(pro,home_plus)&order=created_at.desc&limit=1`);
       setHasHomePlusSub(Array.isArray(data) && data.length > 0);
       setSubLoading(false);
     })();
@@ -837,13 +837,13 @@ export default function HomePlusDashboard({ go: goApp, user, T, getToken, SUPABA
           <div style={{ width:72,height:72,borderRadius:"50%",background:`${T.green}18`,border:`2px solid ${T.green}44`,display:"flex",alignItems:"center",justifyContent:"center",marginBottom:20 }}>
             <i className="fas fa-house-signal" style={{ fontSize:28,color:T.green }}/>
           </div>
-          <div style={{ fontWeight:800,fontSize:18,color:T.text,marginBottom:10 }}>Home+ is a Premium Feature</div>
+          <div style={{ fontWeight:800,fontSize:18,color:T.text,marginBottom:10 }}>Home+ is included with EcoCharge Pro</div>
           <div style={{ fontSize:13,color:T.muted,lineHeight:1.8,marginBottom:28,maxWidth:320 }}>
-            Subscribe to EcoCharge Home+ to link a home charger, control it remotely, and unlock smart scheduling.
+            Subscribe to EcoCharge Pro to link a home charger, control it remotely, and unlock smart scheduling.
           </div>
           <button onClick={()=>goApp("subscription")} className="tap"
             style={{ background:`linear-gradient(135deg,${T.green},${T.greenDark})`,border:"none",borderRadius:14,padding:"15px 32px",fontSize:15,fontWeight:800,color:"#000",cursor:"pointer",fontFamily:"inherit" }}>
-            View Home+ Plan
+            View EcoCharge Pro
           </button>
         </div>
       </div>
@@ -861,7 +861,7 @@ export default function HomePlusDashboard({ go: goApp, user, T, getToken, SUPABA
     <div style={{ display:"flex",flexDirection:"column",height:"100%",background:T.bg }}>
       <Header T={T} title="EcoCharge Home+" sub="Smart charging dashboard"
         onBack={()=>goApp("home")}
-        right={<Badge label="PREMIUM" color={T.green}/>}/>
+        right={<Badge label="PRO" color={T.green}/>}/>
 
       <div style={{ flex:1,overflowY:"auto",padding:"16px 16px 100px" }}>
 
