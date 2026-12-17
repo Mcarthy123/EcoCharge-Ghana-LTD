@@ -16,7 +16,7 @@
 // - Vehicle controls (doors, climate) and weather from the reference video are
 //   not included: this app has no way to read or control a car.
 // ============================================================
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react"; import * as VehicleLink from "./VehicleLink.js";
 
 const BLUE = "#2563eb";
 const INK = "#0f172a";
@@ -222,7 +222,7 @@ export default function PlannerHome({ T, go, user, getToken, SUPABASE_URL, SUPAB
     return () => { off = true; };
   }, []);
 
-  useEffect(() => { setImgFailed(false); }, [vehicle?.image_url]);
+  useEffect(() => { setImgFailed(false); }, [vehicle?.image_url]); useEffect(() => { if (vehicle) VehicleLink.setVehicle(vehicle); }, [vehicle]);
 
   const nearbyList = useMemo(() => {
     if (!pos || !stations || !stations.length) return [];
