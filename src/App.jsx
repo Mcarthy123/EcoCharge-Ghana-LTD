@@ -1231,7 +1231,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
     if (!SUPABASE_URL||!user?.id) return;
     (async()=>{
       try {
-        const res=await fetch(`${SUPABASE_URL}/rest/v1/charging_sessions?user_id=eq.${user.id}&status=eq.Charging&order=started_at.desc&limit=1`,
+        const res=await fetch(`${SUPABASE_URL}/rest/v1/charging_sessions?user_id=eq.${user.id}&status=eq.Charging&started_at=gte.${new Date(Date.now()-6*3600*1000).toISOString()}&order=started_at.desc&limit=1`,
           { headers:{ apikey:SUPABASE_ANON,Authorization:`Bearer ${getToken()}` }});
         const data=await res.json();
         if (data?.[0]) setActiveSession(data[0]);
@@ -2460,7 +2460,7 @@ function QRScreen({ go, booking, setBooking, user }) {
           await fetch(`${SUPABASE_URL}/rest/v1/charging_sessions?id=eq.${sessionId}`, {
             method: "PATCH",
             headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${getToken()}`, "Content-Type": "application/json", Prefer: "return=minimal" },
-            body: JSON.stringify({ status: "Completed", meter_stop: Math.round(finalKwh * 1000), meter_current: Math.round(finalKwh * 1000), completed_at: now, stop_reason: "Remote", cost_total: finalCostPs, payment_status: "Paid", energy_kwh: finalKwh })
+            body: JSON.stringify({ status: "Completed", meter_stop: Math.round(finalKwh * 1000), meter_current: Math.round(finalKwh * 1000), completed_at: now, stop_reason: "Remote", cost_total: finalCostPs, payment_status: "Paid" })
           });
         } catch(e) { console.error("Session update error:", e); }
       }
