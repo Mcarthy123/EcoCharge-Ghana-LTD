@@ -31,8 +31,35 @@ const CSS = `
 export default function ChargingScene({ power = null, heroImage = null, carImage = null }) {
   const [imgOk, setImgOk] = useState(true);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const photo = !!carImage && imgOk;
+  const [cutOut, setCutOut] = useState(null); // null = checking, true = transparent cut-out photo, false = not usable
   useEffect(() => { setImgOk(true); }, [carImage]);
+  // Only a transparent cut-out photo of a car looks right in the scene; any other picture (a person, a showroom) uses the drawn car.
+  useEffect(() => {
+    setCutOut(null);
+    if (!carImage) return undefined;
+    let dead = false;
+    const test = (cors) => {
+      const im = new Image();
+      if (cors) im.crossOrigin = "anonymous";
+      im.onload = () => {
+        if (dead) return;
+        if (!cors) { setCutOut(true); return; }
+        try {
+          const c = document.createElement("canvas"); c.width = 48; c.height = 24;
+          const g = c.getContext("2d"); g.drawImage(im, 0, 0, 48, 24);
+          const d = g.getImageData(0, 0, 48, 24).data;
+          const al = (x, y) => d[(y * 48 + x) * 4 + 3];
+          let clear = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 40) clear++;
+          setCutOut([al(0, 0), al(47, 0), al(0, 23), al(47, 23)].every((v) => v < 40) && clear / (48 * 24) > 0.12);
+        } catch (e) { setCutOut(true); }
+      };
+      im.onerror = () => { if (dead) return; if (cors) test(false); else setCutOut(false); };
+      im.src = carImage;
+    };
+    test(true);
+    return () => { dead = true; };
+  }, [carImage]);
+  const photo = !!carImage && cutOut === true && imgOk;
   const cable = photo ? "M 352 174 C 346 188, 334 180, 325 160" : "M 352 174 C 348 198, 336 196, 330 183";
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); const nx = ((e.clientX - r.left) / r.width - 0.5) * 2; const ny = ((e.clientY - r.top) / r.height - 0.5) * 2; setTilt({ x: nx * 6, y: -ny * 4 }); };
   const onLeave = () => setTilt({ x: 0, y: 0 });
