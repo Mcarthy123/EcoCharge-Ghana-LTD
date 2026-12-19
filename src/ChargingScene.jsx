@@ -2,10 +2,11 @@
 // The big animated "EV charging" picture for the Charging Now screen: a black long-glass-roof electric sedan plugged
 // into a charger, with energy flowing along the cable, a pulsing charger and charge port, a light
 // sweep over the car body, a breathing glow and sparks rising from the floor ring.
-// Pass carImage (the driver's vehicle photo, a transparent cut-out) to show the REAL car with the same
-// animation around it. With no photo, or if it fails to load, a drawn black sedan is shown instead.
+// The car shown is a generic red cut-out photo (genericCarImage.js) for every vehicle, for now. A carImage prop
+// (a transparent cut-out) can replace it per model later. With no photo, or if it fails to load, a drawn black sedan is shown instead.
 // Touch or move over the scene to tilt it a little. Optional: heroImage (a URL) shows a full photo instead.
 import { useEffect, useState } from "react";
+import GENERIC_CAR from "./genericCarImage.js";
 
 const CSS = `
 .ecs-breathe { animation: ecsBreathe 4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
@@ -28,38 +29,11 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .ecs-breathe,.ecs-ring,.ecs-ring2,.ecs-pulse,.ecs-flow,.ecs-sweep,.ecs-spark,.ecs-float { animation: none !important; } .ecs-sweep,.ecs-spark { display: none; } }
 `;
 
-export default function ChargingScene({ power = null, heroImage = null, carImage = null }) {
+export default function ChargingScene({ power = null, heroImage = null, carImage = GENERIC_CAR }) {
   const [imgOk, setImgOk] = useState(true);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [cutOut, setCutOut] = useState(null); // null = checking, true = transparent cut-out photo, false = not usable
+  const photo = !!carImage && imgOk;
   useEffect(() => { setImgOk(true); }, [carImage]);
-  // Only a transparent cut-out photo of a car looks right in the scene; any other picture (a person, a showroom) uses the drawn car.
-  useEffect(() => {
-    setCutOut(null);
-    if (!carImage) return undefined;
-    let dead = false;
-    const test = (cors) => {
-      const im = new Image();
-      if (cors) im.crossOrigin = "anonymous";
-      im.onload = () => {
-        if (dead) return;
-        if (!cors) { setCutOut(true); return; }
-        try {
-          const c = document.createElement("canvas"); c.width = 48; c.height = 24;
-          const g = c.getContext("2d"); g.drawImage(im, 0, 0, 48, 24);
-          const d = g.getImageData(0, 0, 48, 24).data;
-          const al = (x, y) => d[(y * 48 + x) * 4 + 3];
-          let clear = 0; for (let i = 3; i < d.length; i += 4) if (d[i] < 40) clear++;
-          setCutOut([al(0, 0), al(47, 0), al(0, 23), al(47, 23)].every((v) => v < 40) && clear / (48 * 24) > 0.12);
-        } catch (e) { setCutOut(true); }
-      };
-      im.onerror = () => { if (dead) return; if (cors) test(false); else setCutOut(false); };
-      im.src = carImage;
-    };
-    test(true);
-    return () => { dead = true; };
-  }, [carImage]);
-  const photo = !!carImage && cutOut === true && imgOk;
   const cable = photo ? "M 352 174 C 346 188, 334 180, 325 160" : "M 352 174 C 348 198, 336 196, 330 183";
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); const nx = ((e.clientX - r.left) / r.width - 0.5) * 2; const ny = ((e.clientY - r.top) / r.height - 0.5) * 2; setTilt({ x: nx * 6, y: -ny * 4 }); };
   const onLeave = () => setTilt({ x: 0, y: 0 });
