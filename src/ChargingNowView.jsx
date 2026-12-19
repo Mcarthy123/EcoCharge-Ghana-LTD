@@ -6,6 +6,7 @@
 // - While the numbers come from the built-in test simulation (no real charger meter),
 //   a "Test session" chip says so. It disappears when real meter data arrives.
 import { useEffect, useState } from "react";
+import ChargingScene from "./ChargingScene.jsx";
 
 const CSS = `
 @keyframes ecoGlow { 0%,100% { opacity:.45; transform:scaleX(1); } 50% { opacity:1; transform:scaleX(1.05); } }
@@ -19,16 +20,6 @@ const mmss = (s) => {
   const m = Math.floor(s / 60), r = s % 60;
   return m + " min " + String(r).padStart(2, "0") + " s";
 };
-
-function CarFallback({ color }) {
-  return (
-    <svg viewBox="0 0 200 90" width="100%" style={{ display: "block" }}>
-      <path d="M12 62c0-9 5-14 14-16l22-5 18-16c4-4 8-5 14-5h42c7 0 12 2 17 7l16 14 20 4c9 2 15 7 15 17v6c0 3-2 5-5 5h-10a16 16 0 0 0-32 0H79a16 16 0 0 0-32 0H17c-3 0-5-2-5-5z" fill={color} opacity="0.9" />
-      <circle cx="63" cy="73" r="11" fill="#0b0f14" /><circle cx="63" cy="73" r="5" fill="#94a3b8" />
-      <circle cx="157" cy="73" r="11" fill="#0b0f14" /><circle cx="157" cy="73" r="5" fill="#94a3b8" />
-    </svg>
-  );
-}
 
 export default function ChargingNowView({
   T, phase, station, city, chargerId, vehicle, elapsed, liveKwh, livePower, costSoFar,
@@ -118,26 +109,9 @@ export default function ChargingNowView({
             </div>
           )}
 
-          {/* animated scene */}
-          <div style={{ position: "relative", height: 200, marginTop: 10 }}>
-            <div className="eco-anim" style={{ position: "absolute", left: "6%", right: "30%", bottom: 8, height: 34, borderRadius: "50%", border: "2px solid " + green, boxShadow: "0 0 22px " + green + "99, inset 0 0 16px " + green + "55", animation: "ecoGlow 2.2s ease-in-out infinite" }} />
-            <div style={{ position: "absolute", left: "4%", right: "28%", bottom: 26 }}>
-              {vehicle && vehicle.image_url
-                ? <img src={vehicle.image_url} alt="" style={{ width: "100%", maxHeight: 130, objectFit: "contain", filter: "drop-shadow(0 8px 14px rgba(0,0,0,.55))" }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
-                : <CarFallback color={T.muted || "#64748b"} />}
-            </div>
-            <svg viewBox="0 0 340 200" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
-              {/* charger */}
-              <rect x="282" y="36" width="46" height="112" rx="9" fill="#0f172a" stroke={green} strokeWidth="1.6" />
-              <rect x="289" y="46" width="32" height="26" rx="4" fill={green} fillOpacity="0.2" />
-              <path d="M307 49l-8 12h6l-2 9 9-13h-6z" fill={green} className="eco-anim" style={{ animation: "ecoBolt 1.2s ease-in-out infinite" }} />
-              <rect x="276" y="148" width="58" height="8" rx="3" fill="#0f172a" stroke={green} strokeWidth="1.2" />
-              {/* cable with moving energy */}
-              <path id="ecoCable" d="M284 112 C 262 112, 250 128, 224 130" fill="none" stroke={green} strokeOpacity="0.35" strokeWidth="3" />
-              <path d="M284 112 C 262 112, 250 128, 224 130" fill="none" stroke={green} strokeWidth="3" strokeDasharray="6 7" className="eco-anim" style={{ animation: "ecoFlow .8s linear infinite" }} />
-              <circle r="4" fill="#fff"><animateMotion dur="1.4s" repeatCount="indefinite" path="M284 112 C 262 112, 250 128, 224 130" /></circle>
-              <circle r="3" fill={green}><animateMotion dur="1.4s" begin="0.7s" repeatCount="indefinite" path="M284 112 C 262 112, 250 128, 224 130" /></circle>
-            </svg>
+          {/* big animated scene (full width of the card) */}
+          <div style={{ margin: "4px -16px 6px" }}>
+            <ChargingScene power={livePower} />
           </div>
 
           {/* battery ring + stats */}
