@@ -15,7 +15,7 @@ import FamilySharing from "./FamilySharing";
 import FleetDashboard from "./FleetDashboard";
 import QuickConnect from "./QuickConnect";
 import NearestChargers from "./NearestChargers"; import NearbyStationsList from "./NearbyStationsList.jsx"; import ChargingNowView from "./ChargingNowView.jsx";
-
+import RateStationCard from "./RateStationCard.jsx"; import CarBatteryFeedCard from "./CarBatteryFeedCard.jsx";
 const SUPABASE_URL  = import.meta.env.VITE_SUPABASE_URL        || "";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY   || "";
 const PAYSTACK_KEY  = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "";
@@ -2859,6 +2859,7 @@ if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T}
           </div>
           <div style={{ fontWeight:900,fontSize:24,color:T.green,marginBottom:6 }}>Charging Complete!</div>
           <div style={{ fontSize:13,color:T.muted }}>Session ended · {b.station}</div>
+          <RateStationCard T={T} chargerId={b.charger_id} stationName={b.station} user={user} url={SUPABASE_URL} anon={SUPABASE_ANON} token={getToken()}/>
         </div>
         <div style={{ background:T.highlightGrad,borderRadius:18,padding:"20px",marginBottom:16,border:`1px solid rgba(74,222,128,0.2)` }}>
           <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16 }}>
@@ -2882,8 +2883,8 @@ if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T}
               <i className="fas fa-wallet" style={{ fontSize:16,color:T.green }}/>
             </div>
             <div>
-              <div style={{ fontWeight:700,fontSize:13,color:T.text }}>Wallet Debited</div>
-              <div style={{ fontSize:12,color:T.muted,marginTop:2 }}>GH₵{costSoFar.toFixed(2)} charged · Balance: GH₵{((walletBal - Math.round(costSoFar*100))/100).toFixed(2)}</div>
+              <div style={{ fontWeight:700,fontSize:13,color:T.text }}>{costSoFar>0?"Wallet Debited":"Test session: no money was taken"}</div>
+              <div style={{ fontSize:12,color:T.muted,marginTop:2 }}>{costSoFar>0?`GH₵${costSoFar.toFixed(2)} charged · `:"No charge · "}Balance: GH₵{((walletBal - Math.round(costSoFar*100))/100).toFixed(2)}</div>
             </div>
           </div>
         )}
@@ -9195,6 +9196,7 @@ function MyVehicles({ go, user }) {
               </div>
             </div>
 
+           {new URLSearchParams(window.location.search).has("feedtest") && primary && <CarBatteryFeedCard T={T} vehicle={primary} user={user} url={SUPABASE_URL} anon={SUPABASE_ANON} token={getToken()}/>}
             {/* Quick actions row */}
             <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8,marginBottom:20 }}>
               {[
