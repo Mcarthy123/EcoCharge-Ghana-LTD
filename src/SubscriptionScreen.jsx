@@ -41,7 +41,7 @@ const TIERS = [
     tagline: "For smart EV drivers and home charger owners",
     highlight: true,
     perks: [
-      "AI Route Planner", "Home charger connection & remote start/stop", "Smart scheduling & home energy tracking", "Home alerts & notifications", "Home charger connection & remote start/stop", "Smart scheduling & home energy tracking", "Home alerts & notifications",
+      "AI Route Planner", "Home charger connection & remote start/stop", "Smart scheduling & home energy tracking", "Home alerts & notifications",
       "Unlimited reservations",
       "Battery intelligence & tips",
       "Charging history & analytics",
@@ -269,7 +269,7 @@ export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL
                       <span style={{ background:`${T.green}1f`,color:T.green,fontSize:9,fontWeight:800,borderRadius:20,padding:"3px 8px",border:`1px solid ${T.green}44` }}>POPULAR</span>
                     )}
                   </div>
-                  <div style={{ fontSize:12,color:T.muted,marginTop:3 }}>{tier.tagline}</div>{tier.id === "pro" && (<div style={{ display:"flex",gap:6,marginTop:10 }}>{[[1,"Monthly",""],[3,"3 months","Save 10%"],[12,"Annual","Save 20%"]].map(([m,l,sv])=>(<button key={m} onClick={()=>setMonths(m)} className="tap" style={{ flex:1,padding:"8px 4px",borderRadius:10,border:months===m?`1.5px solid ${T.green}`:`1px solid ${T.border}`,background:months===m?`${T.green}18`:"transparent",color:T.text,fontSize:11,fontWeight:700,cursor:"pointer",lineHeight:1.3 }}>{l}<div style={{ fontSize:9,color:T.green,fontWeight:700 }}>{sv}</div></button>))}</div>)}
+                  <div style={{ fontSize:12,color:T.muted,marginTop:3 }}>{tier.tagline}</div>{tier.id === "pro" && (<div style={{ display:"flex",gap:6,marginTop:10 }}>{[[1,"Monthly","GH₵"+PRO_PRICES[1]],[3,"3 months","GH₵"+PRO_PRICES[3]+" · Save 10%"],[12,"Annual","GH₵"+PRO_PRICES[12]+" · Save 20%"]].map(([m,l,sv])=>(<button key={m} onClick={()=>setMonths(m)} className="tap" style={{ flex:1,padding:"8px 4px",borderRadius:10,border:months===m?`1.5px solid ${T.green}`:`1px solid ${T.border}`,background:months===m?`${T.green}18`:"transparent",color:T.text,fontSize:11,fontWeight:700,cursor:"pointer",lineHeight:1.3 }}>{l}<div style={{ fontSize:9,color:T.green,fontWeight:700 }}>{sv}</div></button>))}</div>)}
                 </div>
               <div style={{ fontWeight:900,fontSize:20,color: tier.priceGHS===0 ? T.mutedLight : T.green,whiteSpace:"nowrap" }}>
                   
@@ -301,7 +301,7 @@ export default function SubscriptionScreen({ go, user, T, getToken, SUPABASE_URL
               ) : (
                 <button onClick={()=>subscribe(tier)} disabled={subscribing===tier.id} className="tap"
                   style={{ width:"100%",background:`linear-gradient(135deg,${T.green},${T.greenDark})`,border:"none",borderRadius:12,padding:"14px",fontSize:14,fontWeight:800,color:"#000",cursor:"pointer",fontFamily:"inherit",opacity:subscribing===tier.id?0.7:1 }}>
-                  {subscribing===tier.id ? "Redirecting to payment…" : `Subscribe — ${fmtGHS(tier.priceGHS)}`}
+                  {subscribing===tier.id ? "Redirecting to payment…" : `Subscribe — ${tier.id === "pro" ? "GH₵" + PRO_PRICES[months] + (months === 1 ? "/mo" : months === 3 ? " for 3 months" : "/year") : fmtGHS(tier.priceGHS)}`}
                 </button>
               )}
             </Card>
