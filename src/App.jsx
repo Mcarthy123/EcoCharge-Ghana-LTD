@@ -572,7 +572,7 @@ const Nav = ({ active, go }) => (
   <div style={{ position:"fixed",bottom:0,left:0,right:0,display:"flex",justifyContent:"space-around",alignItems:"flex-end",padding:"10px 0 26px",borderTop:`1px solid ${T.border}`,background:T.navBg,backdropFilter:"blur(16px)",zIndex:100 }}>
     {[
       { label:"Home",     screen:"home",     icon:"fa-home"     },
-      { label:"Stations", screen:"detail",   icon:"fa-plug"     },
+      { label:"Stations", screen:"stationslist",   icon:"fa-plug"     },
       { label:"Scan",     screen:"scan",     icon:"fa-qrcode",   center:true },
       { label:"Sessions", screen:"sessions", icon:"fa-list-alt" },
       { label:"Profile",  screen:"profile",  icon:"fa-user"     },
@@ -9672,7 +9672,7 @@ function AppInner() {
   },[]);
   const ADMIN_SCREENS = ["admin","chargers","pricing","vehicleregistry","verify","ecorewardsadmin","vehicleimageregistry"];
   const goSecure=(s)=>{
-    const open=["splash","auth","about","home","detail","map","privacypolicy","terms","refund","zeroemissions"];
+    const open=["splash","auth","about","home","detail","stationslist","map","privacypolicy","terms","refund","zeroemissions"];
     if(!user&&!open.includes(s)){ setAuthMode("login");go("auth");return; }
     if(ADMIN_SCREENS.includes(s) && !user?.is_admin){ go("home"); return; }
     go(s);
@@ -9858,6 +9858,7 @@ useEffect(()=>{
     home:           <Home {...props}/>,
     map:            <NearestChargers user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} bottomOffset={100} onChargeNow={(w)=>{ setBooking({ reference:"WALK-"+Date.now().toString(36).toUpperCase(), walkin:true, station:w.station.name, city:w.station.city||"", charger_id:w.charger.id, price_per_kwh:w.price, pay_method:"wallet", status:"confirmed", slot_time:new Date().toISOString(), amount:0, vehicle:"" }); goSecure("qr"); }} onBack={()=>go("home")} onPlanTrip={()=>goSecure("routeplanner")} onReserve={(intent)=>{ setPendingReservation(intent); goSecure("reservations"); }}/>,
     detail:         <Detail {...props}/>,
+    stationslist:   <div style={{ minHeight:"100vh",background:T.bg,paddingBottom:110 }}><Header title="Stations" sub="Closest first" onBack={()=>goSecure("home")}/><div style={{ padding:"14px 16px" }}><NearbyStationsList T={T} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} limit={50} onOpen={(s)=>{ const st=stations.find(x=>String(x.id)===String(s.id)); if(st) setStation(st); goSecure("detail"); }} /></div><Nav active="Stations" go={goSecure}/></div>,
     chargerdetail:  <ChargerDetail {...props}/>,
     vehicles:       <Vehicles {...props}/>,
     chargenow:      <ChargeNow {...props}/>,
