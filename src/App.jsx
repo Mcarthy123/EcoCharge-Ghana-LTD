@@ -1395,7 +1395,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
           <div style={{ fontWeight:800,fontSize:17,color:T.text }}>Nearby Stations</div>
           <button onClick={()=>go("detail")} className="tap" style={{ background:"none",border:"none",color:T.green,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit" }}>View all</button>
         </div>
-        <NearbyStationsList T={T} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} search={search} onOpen={()=>go("map")} />{[].map((s,idx)=>{
+        <NearbyStationsList T={T} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} search={search} onOpen={(s)=>{ try{ sessionStorage.setItem("eco_focus_station", String(s.id)); }catch(e){} go("map"); }} />{[].map((s,idx)=>{
           const kw=Math.round((s.solar||80)*1.5);
           const stationImgs=["/station1.jpg","/station2.jpg","/station3.jpg"];
           return (
@@ -9858,7 +9858,7 @@ useEffect(()=>{
     home:           <Home {...props}/>,
     map:            <NearestChargers user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} bottomOffset={100} onChargeNow={(w)=>{ setBooking({ reference:"WALK-"+Date.now().toString(36).toUpperCase(), walkin:true, station:w.station.name, city:w.station.city||"", charger_id:w.charger.id, price_per_kwh:w.price, pay_method:"wallet", status:"confirmed", slot_time:new Date().toISOString(), amount:0, vehicle:"" }); goSecure("qr"); }} onBack={()=>go("home")} onPlanTrip={()=>goSecure("routeplanner")} onReserve={(intent)=>{ setPendingReservation(intent); goSecure("reservations"); }}/>,
     detail:         <Detail {...props}/>,
-    stationslist:   <div style={{ minHeight:"100vh",background:T.bg,paddingBottom:110 }}><Header title="Stations" sub="Closest first" onBack={()=>goSecure("home")}/><div style={{ padding:"14px 16px" }}><NearbyStationsList T={T} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} limit={50} onOpen={(s)=>{ const st=stations.find(x=>String(x.id)===String(s.id)); if(st) setStation(st); goSecure("detail"); }} /></div><Nav active="Stations" go={goSecure}/></div>,
+    stationslist:   <div style={{ minHeight:"100vh",background:T.bg,paddingBottom:110 }}><Header title="Stations" sub="Closest first" onBack={()=>goSecure("home")}/><div style={{ padding:"14px 16px" }}><NearbyStationsList T={T} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} limit={50} onOpen={(s)=>{ try{ sessionStorage.setItem("eco_focus_station", String(s.id)); }catch(e){} goSecure("map"); }} /></div><Nav active="Stations" go={goSecure}/></div>,
     chargerdetail:  <ChargerDetail {...props}/>,
     vehicles:       <Vehicles {...props}/>,
     chargenow:      <ChargeNow {...props}/>,
