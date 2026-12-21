@@ -638,7 +638,7 @@ const Drawer = ({ open,onClose,go,user,onLogout }) => {
         </div>
        {[
           { icon:"fa-home",             label:"Find Stations",   screen:"home"          },
-          { icon:"fa-plug",             label:"All Stations",    screen:"detail"        },
+          { icon:"fa-map-marker-alt",  label:"Find Stations",   screen:"map"           },
           { icon:"fa-user",             label:"My Profile",      screen:"profile"       },
           { icon:"fa-bell",             label:"Notifications",   screen:"notifications" },
           { icon:"fa-route",            label:"AI Route Planner", screen:"routeplanner", color:T.green },
