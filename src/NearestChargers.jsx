@@ -783,6 +783,7 @@ export default function NearestChargers({ T, user, getToken, SUPABASE_URL, SUPAB
       if (el) el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     }
   };
+  useEffect(() => { try { const v = sessionStorage.getItem("eco_focus_station"); if (!v || !near.length) return; sessionStorage.removeItem("eco_focus_station"); const st = near.find((x) => String(x.id) === v); if (st) setTimeout(() => chooseStation(st.id, true), 300); } catch (e) { /* open on the nearest */ } }, [nearKey]);
   const onCarouselScroll = () => {
     clearTimeout(scrollTimer.current);
     scrollTimer.current = setTimeout(() => {
