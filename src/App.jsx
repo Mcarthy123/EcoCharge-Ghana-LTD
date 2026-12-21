@@ -2226,7 +2226,7 @@ function QRScreen({ go, booking, setBooking, user }) {
 
   const isFutureReservation = b?.slot_time && b?.booking_mode !== "now"
     && (new Date(b.slot_time).getTime() - Date.now() > 5*60000);
-
+useEffect(() => { if (!SUPABASE_URL || !user?.id || !b) return; let dead = false; (async () => { try { const since = new Date(Date.now() - 6*3600*1000).toISOString(); const res = await fetch(`${SUPABASE_URL}/rest/v1/charging_sessions?user_id=eq.${user.id}&status=eq.Charging&started_at=gte.${since}&order=started_at.desc&limit=1&select=id,started_at`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${getToken()}` } }); const rows = res.ok ? await res.json() : []; const r = Array.isArray(rows) ? rows[0] : null; if (dead || !r) return; const secs = Math.max(0, Math.round((Date.now() - Date.parse(r.started_at)) / 1000)); const perSec = b.price_per_kwh != null ? 0.00055 * b.price_per_kwh : (b.walkin ? 0 : 0.000472); setSessionId(r.id); setElapsed(secs); setLiveKwh(+(secs * 0.00055).toFixed(4)); setCostSoFar(+(secs * perSec).toFixed(4)); setPhase(p => (p === "ready" ? "charging" : p)); } catch (e) { /* stay on the start screen */ } })(); return () => { dead = true; }; }, [user?.id]);
   useEffect(()=>{
     if (phase !== 'charging') return;
     const tick = setInterval(()=>{
@@ -9196,7 +9196,7 @@ function MyVehicles({ go, user }) {
               </div>
             </div>
 
-           {new URLSearchParams(window.location.search).has("feedtest") && primary && <CarBatteryFeedCard T={T} vehicle={primary} user={user} url={SUPABASE_URL} anon={SUPABASE_ANON} token={getToken()}/>}
+           {(user?.is_admin || new URLSearchParams(window.location.search).has("feedtest")) && primary && <CarBatteryFeedCard T={T} vehicle={primary} user={user} url={SUPABASE_URL} anon={SUPABASE_ANON} token={getToken()}/>}
             {/* Quick actions row */}
             <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8,marginBottom:20 }}>
               {[
