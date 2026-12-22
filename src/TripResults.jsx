@@ -150,6 +150,7 @@ export default function TripResults({ trip, fromPlace, toPlace, vehicle, battery
               <div style={{ fontSize: 30, marginBottom: 8 }}>⚠️</div>
               <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 8 }}>Route not feasible</div>
               <div style={{ fontSize: 13, color: "#64748b", lineHeight: 1.7 }}>{trip?.reason}</div>
+              {trip?.help && (<div style={{ marginTop: 12, textAlign: "left", fontSize: 13, lineHeight: 1.7, color: "#0f172a" }}><div>{trip.help.needPct > 100 ? `Even a full battery cannot cover the ${trip.help.gapKm} km to ${trip.help.targetName || "your destination"}${trip.help.afterStop ? ` after ${trip.help.afterStop}` : ""}. Choose a closer destination or a route with more chargers.` : `You need about ${trip.help.needPct}% battery to reach ${trip.help.targetName || "your destination"} (${trip.help.gapKm} km${trip.help.afterStop ? ` after ${trip.help.afterStop}` : ""}). You have ${trip.help.haveBatteryPct}%.`}</div>{trip.help.needPct <= 100 && trip.help.chargeFirst && (<div style={{ marginTop: 8 }}>Charge at <b>{trip.help.chargeFirst.name}</b> ({trip.help.chargeFirst.distanceKm} km from you) first, then plan the trip again.</div>)}</div>)}
               <button onClick={onEdit} style={{ marginTop: 16, background: BLUE, color: "#fff", border: "none", borderRadius: 30, padding: "13px 24px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>Change the trip</button>
             </div>
           ) : (
