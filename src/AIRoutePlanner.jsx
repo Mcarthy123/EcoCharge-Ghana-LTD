@@ -550,10 +550,11 @@ const TripPlannerService = {
       const reachable = unvisited.filter(s => s.alongKm > lastKm && (s.alongKm - lastKm) <= maxReachKm);
 
       if (reachable.length === 0) {
+        const help = (() => { const nextAhead = unvisited.filter(x => x.alongKm > lastKm).sort((p, q) => p.alongKm - q.alongKm)[0] || null; const gapKm = Math.round((nextAhead ? nextAhead.alongKm - lastKm : route.distanceKm - lastKm) * 10) / 10; const needKWh = BatteryPredictionService.energyForLegKWh(gapKm, consumptionPerKm, traffic.multiplier) + reserveKWh; const needPct = Math.ceil((needKWh / capacityKWh) * 100); const near = stops.length === 0 ? ChargingStationService.nearestStations(stations.filter(x => x.open > 0), { lat: origin.lat, lng: origin.lng }, 1)[0] : null; return { gapKm, needPct, haveBatteryPct: Math.round(batteryPct), targetName: nextAhead ? nextAhead.name : null, afterStop: stops.length ? stops[stops.length - 1].name : null, chargeFirst: near ? { name: near.name, distanceKm: Math.round(near.distanceKm * 10) / 10 } : null }; })();
         return {
           feasible: false,
           reason: "No available charging station is reachable from your current battery level along this route.",
-          route, distanceKm: route.distanceKm, durationMin: route.durationMin, traffic,
+        durationMin: route.durationMin, traffic, help,
         };
       }
 
@@ -601,7 +602,7 @@ const TripPlannerService = {
 
     return {
       feasible: true, route, distanceKm: route.distanceKm, durationMin: route.durationMin + totalChargingTime,
-      driveDurationMin: route.durationMin, traffic, stops, totalChargingTime,
+      drivedurationMin: route.durationMin, traffic, help, stops, totalChargingTime,
       totalChargingCost: +totalChargingCost.toFixed(2), batteryAtArrivalPct, consumptionPerKm, capacityKWh,
       startedAt, estimatedArrivalTime,
     };
