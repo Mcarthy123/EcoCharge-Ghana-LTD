@@ -111,7 +111,7 @@ export default function ChargingNowView({
 
           {/* big animated scene (full width of the card) */}
           <div style={{ margin: "4px -16px 6px" }}>
-            <ChargingScene power={livePower} />
+            <ChargingScene power={livePower} carImage={vehicle && vehicle.image_url} />
           </div>
 
           {/* battery ring + stats */}
