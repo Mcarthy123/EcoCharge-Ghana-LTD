@@ -2,8 +2,9 @@
 // The big animated "EV charging" picture for the Charging Now screen: a black long-glass-roof electric sedan plugged
 // into a charger, with energy flowing along the cable, a pulsing charger and charge port, a light
 // sweep over the car body, a breathing glow and sparks rising from the floor ring.
-// The car shown is a generic red cut-out photo (genericCarImage.js) for every vehicle, for now. A carImage prop
-// (a transparent cut-out) can replace it per model later. With no photo, or if it fails to load, a drawn black sedan is shown instead.
+// The car shown is the driver's own vehicle photo (the carImage prop) when it can be used: a transparent cut-out is used
+// as it is, and a photo on a plain white background has the white removed. Any other picture (a person, a street)
+// is not used. Then the generic red cut-out (genericCarImage.js) is shown instead. With no photo, or if it fails to load, a drawn black sedan is shown instead.
 // Touch or move over the scene to tilt it a little. Optional: heroImage (a URL) shows a full photo instead.
 import { useEffect, useState } from "react";
 import GENERIC_CAR from "./genericCarImage.js";
@@ -29,11 +30,88 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .ecs-breathe,.ecs-ring,.ecs-ring2,.ecs-pulse,.ecs-flow,.ecs-sweep,.ecs-spark,.ecs-float { animation: none !important; } .ecs-sweep,.ecs-spark { display: none; } }
 `;
 
-export default function ChargingScene({ power = null, heroImage = null, carImage = GENERIC_CAR }) {
+const PREPARED = new Map(); // url -> usable picture (data URL) or null
+
+// Makes a vehicle photo usable in the scene, or says it cannot be used (null).
+function prepareCarPhoto(url) {
+  if (PREPARED.has(url)) return Promise.resolve(PREPARED.get(url));
+  return new Promise((resolve) => {
+    const done = (v) => { PREPARED.set(url, v); resolve(v); };
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onerror = () => done(null);
+    im.onload = () => {
+      try {
+        const sc = Math.min(1, 900 / (im.naturalWidth || 900));
+        const w = Math.max(8, Math.round(im.naturalWidth * sc)), h = Math.max(8, Math.round(im.naturalHeight * sc));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(im, 0, 0, w, h);
+        const img = g.getImageData(0, 0, w, h), d = img.data;
+        const at = (x, y) => (y * w + x) * 4;
+        const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]];
+        const clear = corners.every(([x, y]) => d[at(x, y) + 3] < 40);
+        if (!clear) {
+          const white = corners.every(([x, y]) => { const i = at(x, y); return d[i + 3] > 200 && d[i] >= 235 && d[i + 1] >= 235 && d[i + 2] >= 235; });
+          if (!white) return done(null); // not a cut-out and not on white: do not use it
+          const seen = new Uint8Array(w * h), stack = [];
+          const neutral = (i, lo, hi) => { const mn = Math.min(d[i], d[i + 1], d[i + 2]), mx = Math.max(d[i], d[i + 1], d[i + 2]); return mn >= lo && mx - mn <= hi; };
+          const push = (x, y, lo, hi) => { const k = y * w + x; if (!seen[k] && neutral(k * 4, lo, hi)) { seen[k] = 1; stack.push(k); } };
+          const run = (lo, hi, minY) => {
+            while (stack.length) {
+              const k = stack.pop(), x = k % w, y = (k - x) / w;
+              if (x > 0) push(x - 1, y, lo, hi);
+              if (x < w - 1) push(x + 1, y, lo, hi);
+              if (y > minY) push(x, y - 1, lo, hi);
+              if (y < h - 1) push(x, y + 1, lo, hi);
+            }
+          };
+          for (let x = 0; x < w; x++) { push(x, 0, 205, 28); push(x, h - 1, 205, 28); }
+          for (let y = 0; y < h; y++) { push(0, y, 205, 28); push(w - 1, y, 205, 28); }
+          run(205, 28, 0);
+          // the soft grey shadow under the car: only in the lower part, only next to what is already removed
+          const low = Math.round(h * 0.6);
+          for (let k = 0; k < w * h; k++) if (seen[k]) stack.push(k);
+          const grow = stack.slice(); stack.length = 0;
+          for (const k of grow) { const x = k % w, y = (k - x) / w; if (y >= low) { if (x > 0) push(x - 1, y, 160, 24); if (x < w - 1) push(x + 1, y, 160, 24); if (y < h - 1) push(x, y + 1, 160, 24); if (y > low) push(x, y - 1, 160, 24); } }
+          run(160, 24, low);
+          const edge = [];
+          for (let k = 0; k < w * h; k++) {
+            if (seen[k]) { d[k * 4 + 3] = 0; continue; }
+            const x = k % w, y = (k - x) / w;
+            if ((x > 0 && seen[k - 1]) || (x < w - 1 && seen[k + 1]) || (y > 0 && seen[k - w]) || (y < h - 1 && seen[k + w])) edge.push(k);
+          }
+          for (const k of edge) { const i = k * 4, mn = Math.min(d[i], d[i + 1], d[i + 2]); d[i + 3] = Math.max(0, Math.min(255, Math.round(((255 - mn) * 255) / 70))); }
+        }
+        let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[at(x, y) + 3] > 24) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0 || n < w * h * 0.08) return done(null);
+        g.putImageData(img, 0, 0);
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        if (bw < 40 || bh < 20 || bw / bh < 1.2 || bw / bh > 4.5) return done(null); // not shaped like a car side view
+        const o = document.createElement("canvas"); o.width = bw; o.height = bh;
+        o.getContext("2d").drawImage(c, x0, y0, bw, bh, 0, 0, bw, bh);
+        done(o.toDataURL("image/png"));
+      } catch (e) { done(null); }
+    };
+    im.src = url;
+  });
+}
+
+export default function ChargingScene({ power = null, heroImage = null, carImage = null }) {
   const [imgOk, setImgOk] = useState(true);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const photo = !!carImage && imgOk;
-  useEffect(() => { setImgOk(true); }, [carImage]);
+  const [src, setSrc] = useState(carImage ? null : GENERIC_CAR); // null while the vehicle photo is being prepared
+  useEffect(() => {
+    if (!carImage || carImage === GENERIC_CAR) { setSrc(GENERIC_CAR); return undefined; }
+    let dead = false;
+    setSrc(null);
+    prepareCarPhoto(carImage).then((u) => { if (!dead) setSrc(u || GENERIC_CAR); });
+    return () => { dead = true; };
+  }, [carImage]);
+  const loading = src === null;
+  const photo = !!src && imgOk;
+  useEffect(() => { setImgOk(true); }, [src]);
   const cable = photo ? "M 352 174 C 346 188, 334 180, 325 160" : "M 352 174 C 348 198, 336 196, 330 183";
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); const nx = ((e.clientX - r.left) / r.width - 0.5) * 2; const ny = ((e.clientY - r.top) / r.height - 0.5) * 2; setTilt({ x: nx * 6, y: -ny * 4 }); };
   const onLeave = () => setTilt({ x: 0, y: 0 });
@@ -78,7 +156,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   <ellipse cx="190" cy="226" rx="120" ry="9" fill="#000" opacity="0.55" filter="url(#ecs-soft)"/>
 
   
-  {!photo && (<g>
+  {!photo && !loading && (<g>
     <circle cx="85" cy="202" r="25" fill="#02050a"/><circle cx="85" cy="202" r="22" fill="#06080c"/><circle cx="85" cy="202" r="15.5" fill="url(#ecs-rim)"/><circle cx="85" cy="202" r="11" fill="none" stroke="#64748b" strokeWidth="1"/><g fill="#1e293b" opacity="0.9"><ellipse cx="85" cy="192.5" rx="2" ry="3.8" transform="rotate(0 85 202)"/><ellipse cx="85" cy="192.5" rx="2" ry="3.8" transform="rotate(72 85 202)"/><ellipse cx="85" cy="192.5" rx="2" ry="3.8" transform="rotate(144 85 202)"/><ellipse cx="85" cy="192.5" rx="2" ry="3.8" transform="rotate(216 85 202)"/><ellipse cx="85" cy="192.5" rx="2" ry="3.8" transform="rotate(288 85 202)"/></g><circle cx="85" cy="202" r="3" fill="#334155"/><circle cx="275" cy="202" r="25" fill="#02050a"/><circle cx="275" cy="202" r="22" fill="#06080c"/><circle cx="275" cy="202" r="15.5" fill="url(#ecs-rim)"/><circle cx="275" cy="202" r="11" fill="none" stroke="#64748b" strokeWidth="1"/><g fill="#1e293b" opacity="0.9"><ellipse cx="275" cy="192.5" rx="2" ry="3.8" transform="rotate(0 275 202)"/><ellipse cx="275" cy="192.5" rx="2" ry="3.8" transform="rotate(72 275 202)"/><ellipse cx="275" cy="192.5" rx="2" ry="3.8" transform="rotate(144 275 202)"/><ellipse cx="275" cy="192.5" rx="2" ry="3.8" transform="rotate(216 275 202)"/><ellipse cx="275" cy="192.5" rx="2" ry="3.8" transform="rotate(288 275 202)"/></g><circle cx="275" cy="202" r="3" fill="#334155"/>
     <path id="ecs-bodyShape" d="M 30 213 C 27 205, 27 192, 34 186 C 60 178, 100 168, 143 159 C 160 148, 180 131, 204 129 C 236 127, 270 132, 292 143 C 306 150, 316 157, 321 162 C 330 163, 337 166, 338 176 C 339 190, 338 205, 335 213 L 322 215 L 298.7 215 A 27 27 0 1 0 251.3 215 L 108.7 215 A 27 27 0 1 0 61.3 215 L 40 215 Z" fill="url(#ecs-body)" stroke="#6b7f99" strokeWidth="0.8" strokeOpacity="0.7"/>
     <path d="M 36 208 L 322 208 L 322 215 L 298.7 215 A 27 27 0 1 0 251.3 215 L 108.7 215 A 27 27 0 1 0 61.3 215 L 40 215 Z" fill="#000" opacity="0.45"/>
@@ -100,12 +178,12 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   {photo && (<>
     <defs>
       <filter id="ecs-alphaWhite"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>
-      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="80" width="420" height="160"><image href={carImage} x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
+      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="80" width="420" height="160"><image href={src} x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
       <linearGradient id="ecs-reflFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.35"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
       <mask id="ecs-reflMask" maskUnits="userSpaceOnUse" x="0" y="232" width="420" height="38"><rect x="0" y="232" width="420" height="38" fill="url(#ecs-reflFade)"/></mask>
     </defs>
-    <g mask="url(#ecs-reflMask)"><image href={carImage} transform="translate(0 464) scale(1 -1)" x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet"/></g>
-    <g className="ecs-float"><image href={carImage} x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
+    <g mask="url(#ecs-reflMask)"><image href={src} transform="translate(0 464) scale(1 -1)" x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet"/></g>
+    <g className="ecs-float"><image href={src} x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
   </>)}
 
   <g>
