@@ -1393,7 +1393,7 @@ function Home({ go,stations,setStation,user,onMenu }) {
       <div style={{ margin:"0 14px 16px" }}>
         <div style={{ display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12 }}>
           <div style={{ fontWeight:800,fontSize:17,color:T.text }}>Nearby Stations</div>
-          <button onClick={()=>go("detail")} className="tap" style={{ background:"none",border:"none",color:T.green,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit" }}>View all</button>
+          <button onClick={()=>go("stationslist")} className="tap" style={{ background:"none",border:"none",color:T.green,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit" }}>View all</button>
         </div>
         <NearbyStationsList T={T} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON} getToken={getToken} search={search} onOpen={(s)=>{ try{ sessionStorage.setItem("eco_focus_station", String(s.id)); }catch(e){} go("map"); }} />{[].map((s,idx)=>{
           const kw=Math.round((s.solar||80)*1.5);
