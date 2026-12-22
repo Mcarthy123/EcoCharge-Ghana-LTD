@@ -554,7 +554,7 @@ const TripPlannerService = {
         return {
           feasible: false,
           reason: "No available charging station is reachable from your current battery level along this route.",
-        durationMin: route.durationMin, traffic, help,
+          route, distanceKm: route.distanceKm, durationMin: route.durationMin, traffic, help,
         };
       }
 
@@ -602,7 +602,7 @@ const TripPlannerService = {
 
     return {
       feasible: true, route, distanceKm: route.distanceKm, durationMin: route.durationMin + totalChargingTime,
-      drivedurationMin: route.durationMin, traffic, help, stops, totalChargingTime,
+      driveDurationMin: route.durationMin, traffic, stops, totalChargingTime,
       totalChargingCost: +totalChargingCost.toFixed(2), batteryAtArrivalPct, consumptionPerKm, capacityKWh,
       startedAt, estimatedArrivalTime,
     };
