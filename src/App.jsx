@@ -5074,7 +5074,7 @@ function AdminVehicleImageRegistry({ go }) {
   const handleUpload = (e, target) => {
     const file = e.target.files[0]; if (!file) return;
     const reader = new FileReader();
-    reader.onload = ev => setEditing(prev => ({ ...prev, image_url: ev.target.result }));
+        reader.onload = ev => { const raw = ev.target.result; const im = new Image(); im.onload = () => { const sc = Math.min(1, 900 / im.naturalWidth); const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc)); const g = c.getContext("2d"); g.drawImage(im, 0, 0, c.width, c.height); let alpha = false; try { const d = g.getImageData(0, 0, c.width, c.height).data; for (let q = 3; q < d.length; q += 4) { if (d[q] < 250) { alpha = true; break; } } } catch (er) {} setEditing(prev => ({ ...prev, image_url: alpha ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.88) })); }; im.onerror = () => setEditing(prev => ({ ...prev, image_url: raw })); im.src = raw; };
     reader.readAsDataURL(file);
   };
 
