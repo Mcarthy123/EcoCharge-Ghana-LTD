@@ -30,7 +30,8 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .ecs-breathe,.ecs-ring,.ecs-ring2,.ecs-pulse,.ecs-flow,.ecs-sweep,.ecs-spark,.ecs-float { animation: none !important; } .ecs-sweep,.ecs-spark { display: none; } }
 `;
 
-const PREPARED = new Map(); // url -> usable picture (data URL) or null
+const PREPARED = new Map(); // url -> { url, aspect } of a usable picture, or null
+const GENERIC_ASPECT = 651 / 253; // width / height of the generic red car picture
 
 // Makes a vehicle photo usable in the scene, or says it cannot be used (null).
 function prepareCarPhoto(url) {
@@ -91,7 +92,7 @@ function prepareCarPhoto(url) {
         if (bw < 40 || bh < 20 || bw / bh < 1.2 || bw / bh > 4.5) return done(null); // not shaped like a car side view
         const o = document.createElement("canvas"); o.width = bw; o.height = bh;
         o.getContext("2d").drawImage(c, x0, y0, bw, bh, 0, 0, bw, bh);
-        done(o.toDataURL("image/png"));
+        done({ url: o.toDataURL("image/png"), aspect: bw / bh });
       } catch (e) { done(null); }
     };
     im.src = url;
@@ -102,17 +103,21 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   const [imgOk, setImgOk] = useState(true);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [src, setSrc] = useState(carImage ? null : GENERIC_CAR); // null while the vehicle photo is being prepared
+  const [aspect, setAspect] = useState(GENERIC_ASPECT);
   useEffect(() => {
-    if (!carImage || carImage === GENERIC_CAR) { setSrc(GENERIC_CAR); return undefined; }
+    if (!carImage || carImage === GENERIC_CAR) { setSrc(GENERIC_CAR); setAspect(GENERIC_ASPECT); return undefined; }
     let dead = false;
     setSrc(null);
-    prepareCarPhoto(carImage).then((u) => { if (!dead) setSrc(u || GENERIC_CAR); });
+    prepareCarPhoto(carImage).then((u) => { if (!dead) { setSrc(u ? u.url : GENERIC_CAR); setAspect(u ? u.aspect : GENERIC_ASPECT); } });
     return () => { dead = true; };
   }, [carImage]);
   const loading = src === null;
   const photo = !!src && imgOk;
   useEffect(() => { setImgOk(true); }, [src]);
-  const cable = photo ? "M 352 174 C 346 188, 334 180, 325 160" : "M 352 174 C 348 198, 336 196, 330 183";
+  // the cable plugs into the rear of whichever car picture is shown
+  const imgW = Math.min(324, 140 * aspect), imgH = imgW / aspect;
+  const ex = 12 + (324 - imgW) / 2 + imgW - 8, ey = 232 - imgH * 0.5;
+  const cable = photo ? `M 352 174 C 346 ${Math.round(ey + 24)}, ${Math.round(ex + 10)} ${Math.round(ey + 14)}, ${Math.round(ex)} ${Math.round(ey)}` : "M 352 174 C 348 198, 336 196, 330 183";
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); const nx = ((e.clientX - r.left) / r.width - 0.5) * 2; const ny = ((e.clientY - r.top) / r.height - 0.5) * 2; setTilt({ x: nx * 6, y: -ny * 4 }); };
   const onLeave = () => setTilt({ x: 0, y: 0 });
   useEffect(() => {
@@ -133,7 +138,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
 
   return (
     <div onPointerMove={onMove} onPointerLeave={onLeave} onPointerUp={onLeave} onPointerCancel={onLeave} style={{ touchAction: "pan-y", transform: `perspective(900px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg)`, transition: "transform .18s ease-out" }}>
-        <svg viewBox="0 70 420 200" width="100%" style={{ display: "block", overflow: "visible" }} role="img" aria-label="Electric sedan charging">
+    <svg viewBox="0 70 420 200" width="100%" style={{ display: "block", overflow: "visible" }} role="img" aria-label="Electric sedan charging">
   <defs>
     <radialGradient id="ecs-bgGlow" cx="50%" cy="62%" r="58%"><stop offset="0" stopColor="#22c55e" stopOpacity="0.30"/><stop offset="0.55" stopColor="#22c55e" stopOpacity="0.08"/><stop offset="1" stopColor="#22c55e" stopOpacity="0"/></radialGradient>
     <radialGradient id="ecs-floorGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#4ade80" stopOpacity="0.55"/><stop offset="1" stopColor="#4ade80" stopOpacity="0"/></radialGradient>
