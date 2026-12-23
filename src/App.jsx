@@ -2850,7 +2850,7 @@ if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T}
     <div style={{ display:"flex",flexDirection:"column",height:"100%",background:T.bg }}>
       <Header title="Session Complete" sub="Thank you for charging!" onBack={()=>go("home")}/>
       <div style={{ display:"flex",justifyContent:"center",margin:"16px 0" }}>
-          <InteractiveVehicleCard vehicle={{...vehicleDetails, image_url:b.vehicleImageUrl||vehicleDetails?.image_url, vehicle_type:b.vehicle}} chargingComplete={true} size={220}/>
+                  <InteractiveVehicleCard vehicle={{...vehicleDetails, image_url:b.vehicleImageUrl||vehicleDetails?.image_url, vehicle_type:b.vehicle}} chargingComplete={true} size={Math.min(window.innerWidth - 32, 480)}/>
         </div>
       <div style={{ flex:1,overflowY:"auto",padding:"20px 16px 100px" }}>
         <div className="fade" style={{ textAlign:"center",marginBottom:24 }}>
