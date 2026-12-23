@@ -133,7 +133,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
 
   return (
     <div onPointerMove={onMove} onPointerLeave={onLeave} onPointerUp={onLeave} onPointerCancel={onLeave} style={{ touchAction: "pan-y", transform: `perspective(900px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg)`, transition: "transform .18s ease-out" }}>
-    <svg viewBox="0 0 420 270" width="100%" style={{ display: "block", overflow: "visible" }} role="img" aria-label="Electric sedan charging">
+        <svg viewBox="0 70 420 200" width="100%" style={{ display: "block", overflow: "visible" }} role="img" aria-label="Electric sedan charging">
   <defs>
     <radialGradient id="ecs-bgGlow" cx="50%" cy="62%" r="58%"><stop offset="0" stopColor="#22c55e" stopOpacity="0.30"/><stop offset="0.55" stopColor="#22c55e" stopOpacity="0.08"/><stop offset="1" stopColor="#22c55e" stopOpacity="0"/></radialGradient>
     <radialGradient id="ecs-floorGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#4ade80" stopOpacity="0.55"/><stop offset="1" stopColor="#4ade80" stopOpacity="0"/></radialGradient>
