@@ -485,8 +485,8 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
         </div>
       </div>
 
-      <div style={{ background: P.sheet, borderTop: `1px solid ${P.border}`, padding: "12px 18px calc(14px + env(safe-area-inset-bottom, 0px))", display: "flex", alignItems: "center", gap: 10 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ background: P.sheet, borderTop: `1px solid ${P.border}`, padding: "12px 18px calc(14px + env(safe-area-inset-bottom, 0px))", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: "1 1 100%", minWidth: 0 }}>
           {price ? (
             <div style={{ fontWeight: 800, fontSize: 20 }}>{fmtGHS(price)}<span style={{ fontSize: 12, fontWeight: 500, color: P.muted }}> /kWh</span></div>
           ) : (
@@ -497,11 +497,11 @@ function StationSheet({ s, rows, summary, route, distanceKm, battery, vehicle, o
           )}
         </div>
         <button onClick={() => onReserve && onReserve({ station: s, vehicle })}
-          style={{ background: P.tile, color: P.text, border: "none", borderRadius: 30, padding: "13px 18px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
+          style={{ flex: "1 1 auto", background: P.tile, color: P.text, border: "none", borderRadius: 30, padding: "13px 12px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
           Reserve
         </button>
-        <button onClick={() => onChargeNow && onChargeNow({ station: s, rows, vehicle })} style={{ background: BLUE, color: "#fff", border: "none", borderRadius: 30, padding: "13px 16px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>Charge now</button><a href={navUrl} onClick={(e) => { e.preventDefault(); onNavigate && onNavigate({ name: s.name, lat: Number(s.lat), lng: Number(s.lng) }); }} target="_blank" rel="noopener noreferrer"
-          style={{ display: "flex", alignItems: "center", gap: 8, background: BLUE, color: "#fff", borderRadius: 30, padding: "13px 22px", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>
+        <button onClick={() => onChargeNow && onChargeNow({ station: s, rows, vehicle })} style={{ flex: "1 1 auto", background: BLUE, color: "#fff", border: "none", borderRadius: 30, padding: "13px 12px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>Charge now</button><a href={navUrl} onClick={(e) => { e.preventDefault(); onNavigate && onNavigate({ name: s.name, lat: Number(s.lat), lng: Number(s.lng) }); }} target="_blank" rel="noopener noreferrer"
+          style={{ flex: "1 1 auto", justifyContent: "center", display: "flex", alignItems: "center", gap: 8, background: BLUE, color: "#fff", borderRadius: 30, padding: "13px 12px", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>
           Directions <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M3 11 21 3l-8 18-2-8z" /></svg>
         </a>
       </div>
