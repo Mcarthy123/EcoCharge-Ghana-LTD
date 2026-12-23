@@ -8001,15 +8001,15 @@ const lookupLocal = (make, model, year) => {
 // Master lookup — tries all sources, returns first match
 const getVehicleInfo = async (make, model, year) => {
   if (!make || !model) return null;
-  const supaReg = await lookupSupabaseRegistry(make, model, year);
+    const supaImg = await lookupSupabaseImage(make, model); const supaReg = await lookupSupabaseRegistry(make, model, year);
   if (supaReg) {
-    const supaImgEarly = await lookupSupabaseImage(make, model);
+        const supaImgEarly = supaImg;
     if (supaImgEarly) supaReg.imageUrl = supaImgEarly;
     return supaReg;
   }
 
   // Always check static image map first — instant, no API call
-  const staticImg = getStaticImage(make, model, year);
+    const staticImg = supaImg || getStaticImage(make, model, year);
 
    // 1. CarsXE API — third-party, treated as verified for the exact make/model/year queried
   const api = await lookupCarsXE(make, model, year);
