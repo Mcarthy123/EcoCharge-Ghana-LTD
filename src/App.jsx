@@ -7503,13 +7503,13 @@ function AdminVehicleRegistry({ go }) {
     const connector= val(s,"connector_type") || null;
     const range    = parseFloat(val(s,"estimated_range")) || null;
     const maxPower = parseFloat(val(s,"max_charging_power")) || null;
-    const type     = val(s,"vehicle_type") || "Electric Car";
+       const type     = ({ "Electric Car":"car", "Electric Motorcycle":"bike", "Electric Tricycle":"tricycle", "Electric Bus":"bus", "Electric Truck":"truck" })[val(s,"vehicle_type") || "Electric Car"] || (["car","bike","tricycle","bus","truck"].includes(val(s,"vehicle_type")) ? val(s,"vehicle_type") : "car");
 
-    await sb("vehicle_registry", { method:"POST", headers:{ Prefer:"return=minimal" }, body: JSON.stringify({
+       const added = await sb("vehicle_registry", { method:"POST", headers:{ Prefer:"return=minimal" }, body: JSON.stringify({
       brand: s.make, model: s.model, battery_capacity_kwh: battery, connector_type: connector,
       estimated_range_km: range, max_charging_power_kw: maxPower, type,
     })});
-    await sb(`vehicle_registry_submissions?id=eq.${s.id}`, { method:"PATCH", headers:{ Prefer:"return=minimal" }, body: JSON.stringify({ status:"approved" }) });
+        if (!added) { alert("Could not add this vehicle to the registry, so it was not approved."); setBusy(""); return; } await sb(`vehicle_registry_submissions?id=eq.${s.id}`, { method:"PATCH", headers:{ Prefer:"return=minimal" }, body: JSON.stringify({ status:"approved" }) });
     setSubs(prev=>prev.filter(x=>x.id!==s.id));
     setBusy("");
   };
@@ -7938,7 +7938,7 @@ const lookupSupabaseRegistryVariants = async (make, model, year) => {
       source: "supabase_registry", make, model, year, variant: row.variant || null,
       battery: row.battery_capacity_kwh, connector: row.connector_type,
       range: row.estimated_range_km, maxPower: row.max_charging_power_kw,
-      type: row.type, imageUrl: null,
+           type: normRegType(row.type), imageUrl: null,
       verificationStatus: verified ? "VERIFIED" : "ESTIMATED",
     }));
   } catch(e) { return []; }
@@ -7948,7 +7948,7 @@ const lookupSupabaseRegistry = async (make, model, year) => {
   const variants = await lookupSupabaseRegistryVariants(make, model, year);
   return variants[0] || null;
 };
-
+const lookupSupabaseImage = async (make, model) => { try { const rows = await sb(`vehicle_image_registry?brand=ilike.${encodeURIComponent(make)}&model=ilike.${encodeURIComponent(model)}&select=image_url&limit=1`); return Array.isArray(rows) && rows[0] && rows[0].image_url ? rows[0].image_url : null; } catch (e) { return null; } };
 const getStaticImage = (make, model, year) => {
   const makeMap = VEHICLE_PHOTO_MAP[make?.toLowerCase()];
   if (!makeMap) return null;
@@ -8079,12 +8079,13 @@ const submitVehicleToRegistry = async (vehicle) => {
   } catch(e) {}
 };
 
+const normRegType = (t) => ({ car:"Electric Car", bike:"Electric Motorcycle", tricycle:"Electric Tricycle", bus:"Electric Bus", truck:"Electric Truck" })[t] || t;
 // ── COMBINED MANUFACTURER LIST ────────────────────────────────
 const getManufacturers = (vehicleType, dbVehicles=[]) => {
   const hasMatch = (models) => Object.values(models).some(m => !vehicleType || m.type === vehicleType);
   const fromLocal    = Object.keys(EV_DATABASE).filter(mk => hasMatch(EV_DATABASE[mk].models));
   const fromRegistry = Object.keys(ECOCHARGE_REGISTRY).filter(mk => hasMatch(ECOCHARGE_REGISTRY[mk]));
-  const fromDb = [...new Set(dbVehicles.filter(v=>!vehicleType||v.type===vehicleType).map(v=>v.brand))];
+    const fromDb = [...new Set(dbVehicles.filter(v=>!vehicleType||normRegType(v.type)===vehicleType).map(v=>v.brand))];
   return [...new Set([...fromLocal, ...fromRegistry, ...fromDb])].sort();
 };
 
@@ -8093,7 +8094,7 @@ const getModels = (make, vehicleType, dbVehicles=[]) => {
   const registryModels = ECOCHARGE_REGISTRY[make] || {};
   const local    = Object.keys(localModels).filter(mo => !vehicleType || localModels[mo].type === vehicleType);
   const registry = Object.keys(registryModels).filter(mo => !vehicleType || registryModels[mo].type === vehicleType);
-  const fromDb = dbVehicles.filter(v=>v.brand===make && (!vehicleType||v.type===vehicleType)).map(v=>v.model);
+   const fromDb = dbVehicles.filter(v=>v.brand===make && (!vehicleType||normRegType(v.type)===vehicleType)).map(v=>v.model);
   return [...new Set([...local, ...registry, ...fromDb])].sort();
 };
 
