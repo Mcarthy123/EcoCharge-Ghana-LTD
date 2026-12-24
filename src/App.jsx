@@ -8308,7 +8308,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
   useEffect(()=>{ if (!isEdit) { setYear(""); } },[model]);
 
   const handleSave = async () => {
-    if (!nickname.trim())    { setError("Please enter a vehicle nickname"); return; }
+   
     if (!vehicleType)        { setError("Please select a vehicle type"); return; }
     if (!manufacturer.trim()){ setError("Please enter the manufacturer"); return; }
     if (!model.trim())       { setError("Please enter the model"); return; }
