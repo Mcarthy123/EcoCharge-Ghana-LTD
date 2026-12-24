@@ -5087,7 +5087,7 @@ function AdminVehicleImageRegistry({ go }) {
       if (editing.id) {
         await sb(`vehicle_image_registry?id=eq.${editing.id}`, { method:"PATCH", headers:{ Prefer:"return=minimal" }, body: JSON.stringify(payload) });
       } else {
-        await sb(`vehicle_image_registry`, { method:"POST", headers:{ Prefer:"return=minimal" }, body: JSON.stringify(payload) });
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/vehicle_image_registry`, { method:"POST", headers:{ apikey:SUPABASE_ANON, Authorization:`Bearer ${getToken()}`, "Content-Type":"application/json", Prefer:"return=minimal" }, body: JSON.stringify(payload) }); if (!r.ok) { alert("Save failed " + r.status + ": " + (await r.text()).slice(0,300)); setSaving(false); return; } method:"POST", headers:{ Prefer:"return=minimal" }, body: JSON.stringify(payload) });
       }
       setEditing(null);
       load();
@@ -8281,7 +8281,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
       const distinctVariants = variants.filter(v => v.variant);
       if (distinctVariants.length > 1) {
         setLookupLoading(false);
-        setVariantOptions(distinctVariants);
+               setVariantOptions(distinctVariants); lookupSupabaseImage(manufacturer, model).then(u => { const img = u || getStaticImage(manufacturer, model, year); if (img) setImageUrl(img); });
         return;
       }
       const info = await getVehicleInfo(manufacturer, model, year);
