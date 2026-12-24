@@ -85,7 +85,7 @@ function prepareCarPhoto(url) {
           for (const k of edge) { const i = k * 4, mn = Math.min(d[i], d[i + 1], d[i + 2]); d[i + 3] = Math.max(0, Math.min(255, Math.round(((255 - mn) * 255) / 70))); }
         }
         let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[at(x, y) + 3] > 24) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[at(x, y) + 3] > 140) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
         if (x1 < 0 || n < w * h * 0.08) return done(null);
         g.putImageData(img, 0, 0);
         const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
@@ -115,9 +115,9 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   const photo = !!src && imgOk;
   useEffect(() => { setImgOk(true); }, [src]);
   // the cable plugs into the rear of whichever car picture is shown
-  const imgW = Math.min(324, 140 * aspect), imgH = imgW / aspect;
-  const ex = 12 + (324 - imgW) / 2 + imgW - 8, ey = 232 - imgH * 0.5;
-  const cable = photo ? `M 352 174 C 346 ${Math.round(ey + 24)}, ${Math.round(ex + 10)} ${Math.round(ey + 14)}, ${Math.round(ex)} ${Math.round(ey)}` : "M 352 174 C 348 198, 336 196, 330 183";
+  const imgW = Math.min(360, 160 * aspect), imgH = imgW / aspect;
+  const ex = 4 + (360 - imgW) / 2 + imgW - 8, ey = 232 - imgH * 0.5;
+  const cable = photo ? `M 370 174 C 364 ${Math.round(ey + 24)}, ${Math.round(ex + 10)} ${Math.round(ey + 14)}, ${Math.round(ex)} ${Math.round(ey)}` : "M 370 174 C 366 198, 336 196, 330 183";
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); const nx = ((e.clientX - r.left) / r.width - 0.5) * 2; const ny = ((e.clientY - r.top) / r.height - 0.5) * 2; setTilt({ x: nx * 6, y: -ny * 4 }); };
   const onLeave = () => setTilt({ x: 0, y: 0 });
   useEffect(() => {
@@ -183,15 +183,15 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   {photo && (<>
     <defs>
       <filter id="ecs-alphaWhite"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>
-      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="80" width="420" height="160"><image href={src} x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
+      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="66" width="420" height="172"><image href={src} x="4" y="72" width="360" height="160" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
       <linearGradient id="ecs-reflFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.35"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
       <mask id="ecs-reflMask" maskUnits="userSpaceOnUse" x="0" y="232" width="420" height="38"><rect x="0" y="232" width="420" height="38" fill="url(#ecs-reflFade)"/></mask>
     </defs>
-    <g mask="url(#ecs-reflMask)"><image href={src} transform="translate(0 464) scale(1 -1)" x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet"/></g>
-    <g className="ecs-float"><image href={src} x="12" y="92" width="324" height="140" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
+    <g mask="url(#ecs-reflMask)"><image href={src} transform="translate(0 464) scale(1 -1)" x="4" y="72" width="360" height="160" preserveAspectRatio="xMidYMax meet"/></g>
+    <g className="ecs-float"><image href={src} x="4" y="72" width="360" height="160" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
   </>)}
 
-  <g>
+  <g transform="translate(18 0)">
     <rect x="352" y="104" width="44" height="120" rx="9" fill="url(#ecs-charger)" stroke="#4ade80" strokeWidth="1.6"/>
     <rect x="359" y="112" width="30" height="32" rx="5" fill="#052e16" stroke="#166534"/>
     <path className="ecs-pulse" transform="translate(377 128) scale(0.82) translate(-377 -92)" d="M 377 78 L 368 94 L 375 94 L 372 106 L 383 90 L 376 90 Z" fill="#4ade80" filter="url(#ecs-glow)"/>
@@ -213,7 +213,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   <circle r="2.4" fill="#86efac" filter="url(#ecs-glow)"><animateMotion dur="1.5s" begin="0.5s" repeatCount="indefinite" path={cable}/></circle>
   <circle r="2" fill="#4ade80" filter="url(#ecs-glow)"><animateMotion dur="1.5s" begin="1s" repeatCount="indefinite" path={cable}/></circle>
   <g fill="#86efac"><circle className="ecs-spark s1" cx="70" cy="214" r="1.6"/><circle className="ecs-spark s2" cx="150" cy="222" r="1.3"/><circle className="ecs-spark s3" cx="230" cy="216" r="1.8"/><circle className="ecs-spark s4" cx="300" cy="224" r="1.3"/><circle className="ecs-spark s5" cx="110" cy="226" r="1.1"/><circle className="ecs-spark s6" cx="190" cy="228" r="1.5"/></g>
-  {power != null && <text x="374" y="186" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#86efac" fontFamily="inherit">{Number(power).toFixed(1)} kW</text>}
+  {power != null && <text x="392" y="186" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#86efac" fontFamily="inherit">{Number(power).toFixed(1)} kW</text>}
 
     </svg>
     </div>
