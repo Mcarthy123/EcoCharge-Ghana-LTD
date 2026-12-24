@@ -317,11 +317,11 @@ export default function PlannerHome({ T, go, user, getToken, SUPABASE_URL, SUPAB
 
       <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", paddingBottom: 96 }}>
         {/* HEADER: the vehicle photo covers all of it */}
-        <div style={{ background: `linear-gradient(160deg, ${INK}, #1e293b)`, color: "#fff", padding: "calc(16px + env(safe-area-inset-top, 0px)) 20px 74px", position: "relative", minHeight: 300, overflow: "hidden" }}>
+        <div style={{ background: `linear-gradient(160deg, ${INK}, #1e293b)`, color: "#fff", padding: "calc(16px + env(safe-area-inset-top, 0px)) 20px 74px", position: "relative", minHeight: 400, overflow: "hidden" }}>
           {hasPhoto && (
             <>
               <img src={vehicle.image_url} alt="" onError={() => setImgFailed(true)}
-                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 35%" }} />
+                style={{ position: "absolute", left: 0, top: "calc(165px + env(safe-area-inset-top, 0px))", width: "100%", height: "calc(100% - 165px - env(safe-area-inset-top, 0px))", objectFit: "cover", objectPosition: "center 55%", maskImage: "linear-gradient(180deg, transparent, #000 30%)", WebkitMaskImage: "linear-gradient(180deg, transparent, #000 30%)" }} />
               <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(2,6,23,0.62) 0%, rgba(2,6,23,0.18) 42%, rgba(2,6,23,0.78) 100%)" }} />
             </>
           )}
@@ -348,13 +348,11 @@ export default function PlannerHome({ T, go, user, getToken, SUPABASE_URL, SUPAB
         <div style={{ marginTop: -44, padding: "0 16px", position: "relative" }}>
           <div style={{ display: "flex", gap: 12, marginBottom: 12 }}>
             <div style={{ ...card, flex: 1.15, padding: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 14 }}>Battery</div>
-                  <div style={{ fontSize: 10, color: stale ? "#d97706" : P.subtle, fontWeight: stale ? 700 : 400, marginTop: 2 }}>{battery.updatedAt ? (stale ? `Last set ${timeAgo(battery.updatedAt)}. Please update` : `Set by you ${timeAgo(battery.updatedAt)}`) : "Not set yet"}</div>
-                </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <div style={{ fontWeight: 800, fontSize: 14 }}>Battery</div>
                 <button onClick={() => setShowBattery(true)} style={{ background: P.iconBg, color: P.blueText, border: "none", borderRadius: 14, padding: "5px 11px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Update</button>
               </div>
+              <div style={{ fontSize: 10, color: stale ? "#d97706" : P.subtle, fontWeight: stale ? 700 : 400, marginTop: 6, lineHeight: 1.4 }}>{battery.updatedAt ? (stale ? `Last set ${timeAgo(battery.updatedAt)}. Please update` : `Set by you ${timeAgo(battery.updatedAt)}`) : "Not set yet"}</div>
               <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 14 }}>
                 <div style={{ width: 34, height: 88, borderRadius: 10, background: P.track, position: "relative", overflow: "hidden", flexShrink: 0 }}>
                   <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${battery.pct}%`, background: barColor, transition: "height .4s ease" }} />
