@@ -8502,8 +8502,8 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
               [...getManufacturers(vehicleType, dbVehicles), "Other"].map(m=>({ value:m, label:m })),
               "Select or type manufacturer")}
 
-            {manufacturer==="Other" ? (
-              inp("Manufacturer Name *", manufacturer==="Other"?"":manufacturer, setManufacturer, "text", "e.g. BYD, BAIC, Zeekr")
+                        {manufacturer==="Other" || (manufacturer && !getManufacturers(vehicleType, dbVehicles).includes(manufacturer)) ? (
+              inp("Manufacturer Name *", manufacturer==="Other"?"":manufacturer, v=>setManufacturer(v||"Other"), "text", "e.g. BYD, BAIC, Zeekr")
             ) : (
               models.length > 0 && sel("Model *", model, setModel,
                 models.map(m=>({ value:m, label:m })), "Select model")
