@@ -8340,7 +8340,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
     }
     const payload = {
       user_id: user?.id || "demo",
-      nickname: nickname.trim(),
+     nickname: nickname.trim() || `${manufacturer} ${model}`,
       vehicle_type: vehicleType,
       manufacturer: manufacturer.trim(),
       model: model.trim(),
@@ -8457,7 +8457,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
               ))}
             </div>
 
-            {inp("Vehicle Nickname *", nickname, setNickname, "text", "e.g. My Green Tesla", "A friendly name to identify this vehicle")}
+            {inp("Vehicle Nickname (optional)", nickname, setNickname, "text", "e.g. My Green Tesla", "A friendly name to identify this vehicle")}
 
             <div style={{ marginBottom:14 }}>
               <div style={{ fontSize:11,fontWeight:700,color:T.muted,textTransform:"uppercase",letterSpacing:0.5,marginBottom:6 }}>Vehicle Color (optional)</div>
@@ -8724,7 +8724,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
           {step<4 ? (
             <button onClick={()=>{
               if (step===1&&!vehicleType){ setError("Please select a vehicle type"); return; }
-              if (step===1&&!nickname.trim()){ setError("Please enter a vehicle nickname"); return; }
+              
               if (step===2&&!manufacturer){ setError("Please select a manufacturer"); return; }
               if (step===2&&!model.trim()){ setError("Please enter the model"); return; }
               if (step===2&&!year){ setError("Please select the year"); return; }
