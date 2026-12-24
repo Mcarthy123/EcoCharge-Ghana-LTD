@@ -5088,6 +5088,8 @@ function AdminVehicleImageRegistry({ go }) {
         await sb(`vehicle_image_registry?id=eq.${editing.id}`, { method:"PATCH", headers:{ Prefer:"return=minimal" }, body: JSON.stringify(payload) });
       } else {
         const r = await fetch(`${SUPABASE_URL}/rest/v1/vehicle_image_registry`, { method:"POST", headers:{ apikey:SUPABASE_ANON, Authorization:`Bearer ${getToken()}`, "Content-Type":"application/json", Prefer:"return=minimal" }, body: JSON.stringify(payload) }); if (!r.ok) { alert("Save failed " + r.status + ": " + (await r.text()).slice(0,300)); setSaving(false); return; }
+              }
+      setEditing(null);
       load();
     } catch(e) {
       setError("Could not save — check that this brand+model combination doesn't already exist.");
