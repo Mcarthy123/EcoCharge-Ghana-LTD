@@ -317,12 +317,12 @@ export default function PlannerHome({ T, go, user, getToken, SUPABASE_URL, SUPAB
 
       <div style={{ flex: 1, overflowY: "auto", WebkitOverflowScrolling: "touch", paddingBottom: 96 }}>
         {/* HEADER: the vehicle photo covers all of it */}
-        <div style={{ background: `linear-gradient(160deg, ${INK}, #1e293b)`, color: "#fff", padding: "calc(16px + env(safe-area-inset-top, 0px)) 20px 74px", position: "relative", minHeight: 400, overflow: "hidden" }}>
+        <div style={{ background: `linear-gradient(160deg, ${INK}, #1e293b)`, color: "#fff", padding: "calc(16px + env(safe-area-inset-top, 0px)) 20px 0", position: "relative", minHeight: 420, overflow: "hidden" }}>
           {hasPhoto && (
             <>
+              <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 260, background: "radial-gradient(ellipse at 50% 60%, rgba(203,213,225,0.45), rgba(203,213,225,0) 68%)" }} />
               <img src={vehicle.image_url} alt="" onError={() => setImgFailed(true)}
-                style={{ position: "absolute", left: 0, top: "calc(165px + env(safe-area-inset-top, 0px))", width: "100%", height: "calc(100% - 165px - env(safe-area-inset-top, 0px))", objectFit: "cover", objectPosition: "center 55%", maskImage: "linear-gradient(180deg, transparent, #000 30%)", WebkitMaskImage: "linear-gradient(180deg, transparent, #000 30%)" }} />
-              <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(2,6,23,0.62) 0%, rgba(2,6,23,0.18) 42%, rgba(2,6,23,0.78) 100%)" }} />
+                style={{ position: "absolute", left: 8, bottom: 8, width: "calc(100% - 16px)", height: "calc(100% - 173px - env(safe-area-inset-top, 0px))", objectFit: "contain", objectPosition: "center bottom" }} />
             </>
           )}
           {!hasPhoto && (
@@ -345,7 +345,7 @@ export default function PlannerHome({ T, go, user, getToken, SUPABASE_URL, SUPAB
           </div>
         </div>
 
-        <div style={{ marginTop: -44, padding: "0 16px", position: "relative" }}>
+        <div style={{ marginTop: 14, padding: "0 16px", position: "relative" }}>
           <div style={{ display: "flex", gap: 12, marginBottom: 12 }}>
             <div style={{ ...card, flex: 1.15, padding: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
