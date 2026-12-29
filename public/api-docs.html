@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoCharge EV Specification API (early access)</title>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#475569;--line:#e2e8f0;--green:#15803d;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0f14;--card:#131a23;--text:#f1f5f9;--muted:#94a3b8;--line:#263241;--green:#4ade80}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 16px}
+h1{font-size:1.6rem;line-height:1.25}h2{margin-top:32px;font-size:1.15rem;color:var(--green)}
+pre,table{background:var(--card);border:1px solid var(--line);border-radius:10px}
+pre{padding:12px;overflow-x:auto;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+p.small{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>EcoCharge EV Specification API</h1>
+<p><strong>Early access.</strong> Electric and hybrid vehicle specifications for banks, insurers and repairers, from EcoCharge Ghana Ltd.</p>
+
+<h2>Getting access</h2>
+<p>We give each customer a private key. Send it in the <code>x-api-key</code> header from your server. Never put it in a web page, app or shared link.</p>
+<p>Base address:</p>
+<pre>https://izlyzequwahyfdquwbia.supabase.co/functions/v1/vehicle-api</pre>
+
+<h2>Look up a vehicle</h2>
+<pre>curl "https://izlyzequwahyfdquwbia.supabase.co/functions/v1/vehicle-api/specs?brand=BYD&amp;model=Sealion%2007" \
+  -H "x-api-key: YOUR_KEY"</pre>
+<p><code>brand</code> and <code>model</code> are required. <code>variant</code> is optional and must match the full variant name.</p>
+<p>Shortened example answer:</p>
+<pre>{
+  "count": 1,
+  "results": [{
+    "brand": "BYD",
+    "model": "Sealion 07",
+    "variant": "610 Smart Navigation",
+    "powertrain": "bev",
+    "battery_capacity_kwh": 80.64,
+    "estimated_range_km": 610,
+    "range_standard": "CLTC",
+    "connector_type": null,
+    "status": "estimated"
+  }]
+}</pre>
+
+<h2>Check a VIN format</h2>
+<pre>GET /vin/{17-character VIN}</pre>
+<p>This checks the format and suggests a possible maker and model year. It does <strong>not</strong> confirm that a vehicle exists or identify it.</p>
+
+<h2>Reading the data</h2>
+<table>
+<tr><td><code>null</code></td><td>Not listed. It does not mean zero or no.</td></tr>
+<tr><td><code>verified</code></td><td>Checked against the named source.</td></tr>
+<tr><td><code>estimated</code></td><td>Not confirmed. Check before relying on it.</td></tr>
+<tr><td><code>unverified</code></td><td>Not yet checked.</td></tr>
+<tr><td><code>source_name</code></td><td>Where the figures came from.</td></tr>
+<tr><td><code>bev / phev</code></td><td>Fully electric / plug-in hybrid (includes range-extended).</td></tr>
+</table>
+
+<h2>Errors</h2>
+<table>
+<tr><td>400</td><td>Missing brand or model, or a badly formed VIN.</td></tr>
+<tr><td>401</td><td>Missing or rejected key.</td></tr>
+<tr><td>429</td><td>Too many requests. Wait, then try again.</td></tr>
+<tr><td>503</td><td>Vehicle data is temporarily unavailable.</td></tr>
+</table>
+
+<h2>Important limits</h2>
+<p>Coverage is small and many fields are empty. Many figures describe China-market versions, which may differ from vehicles in Ghana. This service does not provide vehicle history, ownership, accident records or valuations. Do not use it as the only basis for a lending, insurance or repair decision.</p>
+<p class="small">For access or questions, contact EcoCharge Ghana Ltd.</p>
+</main>
+</body>
+</html>
