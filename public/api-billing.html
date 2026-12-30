@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>EcoCharge API plans</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#07120d;color:#eef7f1;font:16px/1.5 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:24px 16px}h1{font-size:1.5rem}
+label{display:block;margin-top:14px;color:#9db3a6}
+input,select,button{width:100%;padding:12px;margin-top:4px;border-radius:10px;border:1px solid #21382b;background:#0f1d16;color:inherit;font:inherit}
+button{margin-top:20px;background:#15803d;border:0;font-weight:700;cursor:pointer}button:disabled{opacity:.5}
+#msg{margin-top:16px}a{color:#2ee66b}
+</style>
+</head>
+<body>
+<main>
+<h1>EcoCharge API plans</h1>
+<p>Upgrade the API key we gave you. Each plan lasts 30 days.</p>
+<label>API key<input id="key" type="password" autocomplete="off"></label>
+<label>Email for your receipt<input id="email" type="email" autocomplete="email"></label>
+<label>Plan<select id="plan">
+<option value="basic">Basic: GH₵500, 1,000 lookups</option>
+<option value="business">Business: GH₵2,500, 10,000 lookups</option>
+</select></label>
+<button id="pay">Pay with Paystack</button>
+<div id="msg" role="status"></div>
+<p><a href="/api-docs.html">API documentation</a> · <a href="mailto:ecochargeghanaltd@gmail.com">Get a key or help</a></p>
+</main>
+<script>
+const API="https://izlyzequwahyfdquwbia.supabase.co/functions/v1/api-billing";
+const $=i=>document.getElementById(i), say=t=>$("msg").textContent=t;
+const errors={invalid_key:"That API key was not accepted.",invalid_plan:"That plan is not available.",missing_details:"Enter your key and a valid email."};
+const plan=new URLSearchParams(location.search).get("plan");
+if(plan==="test"){$("plan").add(new Option("Payment test",plan,true,true))}
+$("pay").onclick=async()=>{
+  $("pay").disabled=true;say("Opening Paystack…");
+  try{
+    const r=await fetch(API+"/checkout",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":$("key").value.trim()},body:JSON.stringify({plan:$("plan").value,email:$("email").value.trim()})});
+    const d=await r.json();
+    if(d.url){location.href=d.url;return}
+    say(errors[d.error]||"Could not start the payment. Please try again.");
+  }catch(e){say("Could not connect. Please try again.")}
+  $("pay").disabled=false;
+};
+const ref=new URLSearchParams(location.search).get("reference");
+if(ref){
+  say("Checking your payment…");
+  fetch(API+"/confirm?reference="+encodeURIComponent(ref)).then(r=>r.json()).then(d=>{
+    say(d.result==="activated"||d.result==="already applied"?"Payment received. Your plan is active.":"We could not confirm the payment yet. If you were charged, email us with reference "+ref);
+  }).catch(()=>say("Could not check the payment. Email us with reference "+ref));
+}
+</script>
+</body>
+</html>
