@@ -3,4 +3,10 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      // index.html is the app, portal.html is the vehicle data page
+      input: { main: 'index.html', portal: 'portal.html' },
+    },
+  },
 })
