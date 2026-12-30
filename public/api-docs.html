@@ -30,7 +30,7 @@ p.small{color:var(--muted);font-size:14px}
 <h2>Look up a vehicle</h2>
 <pre>curl "https://izlyzequwahyfdquwbia.supabase.co/functions/v1/vehicle-api/specs?brand=BYD&amp;model=Sealion%2007" \
   -H "x-api-key: YOUR_KEY"</pre>
-<p><code>brand</code> and <code>model</code> are required. <code>variant</code> is optional and must match the full variant name.</p>
+<p>Send <code>brand</code> and <code>model</code>, or <code>category</code> (for example <code>SUV</code>). Optional: <code>variant</code> (the full name) and <code>year</code>. If several versions match, the answer lists <code>available_variants</code> so you can choose. A category search only finds vehicles whose category is filled in, and returns up to 50.</p>
 <p>Shortened example answer:</p>
 <pre>{
   "count": 1,
