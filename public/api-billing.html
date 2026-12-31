@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>EcoCharge API plans</title>
+<title>EcoCharge API access</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:#07120d;color:#eef7f1;font:16px/1.5 system-ui,sans-serif}
@@ -17,8 +17,20 @@ button{margin-top:20px;background:#15803d;border:0;font-weight:700;cursor:pointe
 </head>
 <body>
 <main>
-<h1>EcoCharge API plans</h1>
-<p>Upgrade the API key we gave you. Each plan lasts 30 days.</p>
+<h1>Get EcoCharge API access</h1>
+<p>Early access: many vehicle figures are estimates and many fields are still empty. Read the <a href="/api-docs.html">documentation</a> first.</p>
+<section id="signup">
+<h2>1. Get a free key (100 lookups every 30 days)</h2>
+<label>Company name<input id="name" autocomplete="organization" maxlength="100"></label>
+<label>Type<select id="type"><option value="bank">Bank</option><option value="insurer">Insurer</option><option value="repair_shop">Repair shop</option><option value="other">Other</option></select></label>
+<label>Work email<input id="semail" type="email" autocomplete="email"></label>
+<p>We store these details to manage your access.</p>
+<button id="join">Get my key</button>
+<div id="smsg" role="status"></div>
+<div id="newkey" hidden><p><strong>Copy and save this key now. It is shown only once.</strong></p><p id="keytext" style="word-break:break-all;user-select:all"></p></div>
+</section>
+<h2>2. Need more? Buy a plan</h2>
+<p>Each plan lasts 30 days.</p>
 <label>API key<input id="key" type="password" autocomplete="off"></label>
 <label>Email for your receipt<input id="email" type="email" autocomplete="email"></label>
 <label>Plan<select id="plan">
@@ -27,12 +39,24 @@ button{margin-top:20px;background:#15803d;border:0;font-weight:700;cursor:pointe
 </select></label>
 <button id="pay">Pay with Paystack</button>
 <div id="msg" role="status"></div>
-<p><a href="/api-docs.html">API documentation</a> · <a href="mailto:ecochargeghanaltd@gmail.com">Get a key or help</a></p>
+<p><a href="/portal.html">Vehicle dashboard</a> · <a href="mailto:ecochargeghanaltd@gmail.com">Help</a></p>
 </main>
 <script>
 const API="https://izlyzequwahyfdquwbia.supabase.co/functions/v1/api-billing";
 const $=i=>document.getElementById(i), say=t=>$("msg").textContent=t;
 const errors={invalid_key:"That API key was not accepted.",invalid_plan:"That plan is not available.",missing_details:"Enter your key and a valid email."};
+const why={missing_details:"Enter your company name and a valid email.",email_already_used:"That email already has a key. Email us if you lost it.",try_tomorrow:"Sign-up is busy today. Please try tomorrow."};
+$("join").onclick=async()=>{
+  const note=t=>$("smsg").textContent=t;
+  $("join").disabled=true;note("Creating your key…");
+  try{
+    const r=await fetch(API+"/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("name").value,type:$("type").value,email:$("semail").value})});
+    const d=await r.json();
+    if(d.key){$("keytext").textContent=d.key;$("newkey").hidden=false;$("key").value=d.key;$("email").value=$("semail").value;note("Your free key is ready.");return}
+    note(why[d.error]||"Could not create a key. Please try again.");
+  }catch(e){note("Could not connect. Please try again.")}
+  $("join").disabled=false;
+};
 const plan=new URLSearchParams(location.search).get("plan");
 if(plan==="test"){$("plan").add(new Option("Payment test",plan,true,true))}
 $("pay").onclick=async()=>{
