@@ -92,9 +92,9 @@ export default function ChargingNowView({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <div>
               <div style={{ fontWeight: 800, fontSize: 22, color: T.text }}>
-                Charging <i className="fas fa-bolt eco-anim" style={{ color: green, fontSize: 18, animation: "ecoBolt 1.2s ease-in-out infinite" }} />
+                {livePower > 0.5 ? "Charging" : "Plugged in"} <i className="fas fa-bolt eco-anim" style={{ color: livePower > 0.5 ? green : "#fbbf24", fontSize: 18, animation: "ecoBolt 1.2s ease-in-out infinite" }} />
               </div>
-              <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{stopping ? "Finishing your session…" : "Your vehicle is charging."}</div>
+              <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{stopping ? "Finishing your session…" : (livePower > 0.5 ? "Your vehicle is charging." : "Not charging right now.")}</div>
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: 10, color: T.muted }}>Est. time remaining</div>
@@ -111,7 +111,7 @@ export default function ChargingNowView({
 
           {/* big animated scene (full width of the card) */}
           <div style={{ margin: "4px -16px 6px" }}>
-            <ChargingScene power={livePower} carImage={vehicle && vehicle.image_url} />
+            <ChargingScene power={livePower} carImage={vehicle && vehicle.image_url} charging={!stopping && livePower > 0.5} />
           </div>
 
           {/* battery ring + stats */}
