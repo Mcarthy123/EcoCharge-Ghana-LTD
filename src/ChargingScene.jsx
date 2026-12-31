@@ -138,7 +138,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
 
   return (
     <div onPointerMove={onMove} onPointerLeave={onLeave} onPointerUp={onLeave} onPointerCancel={onLeave} style={{ touchAction: "pan-y", transform: `perspective(900px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg)`, transition: "transform .18s ease-out" }}>
-    <svg viewBox="0 70 420 200" width="100%" style={{ display: "block", overflow: "visible" }} role="img" aria-label="Electric sedan charging">
+    <svg viewBox={photo ? "0 30 420 232" : "0 70 420 200"} width={photo ? "calc(100% + 24px)" : "100%"} style={{ display: "block", overflow: "visible", margin: photo ? "0 -12px" : 0 }} role="img" aria-label="Electric sedan charging">
   <defs>
     <radialGradient id="ecs-bgGlow" cx="50%" cy="62%" r="58%"><stop offset="0" stopColor="#22c55e" stopOpacity="0.30"/><stop offset="0.55" stopColor="#22c55e" stopOpacity="0.08"/><stop offset="1" stopColor="#22c55e" stopOpacity="0"/></radialGradient>
     <radialGradient id="ecs-floorGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#4ade80" stopOpacity="0.55"/><stop offset="1" stopColor="#4ade80" stopOpacity="0"/></radialGradient>
@@ -183,15 +183,15 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   {photo && (<>
     <defs>
       <filter id="ecs-alphaWhite"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>
-      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="66" width="420" height="172"><image href={src} x="4" y="72" width="360" height="160" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
+      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="24" width="420" height="214"><image href={src} x="0" y="30" width="420" height="202" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
       <linearGradient id="ecs-reflFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.35"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
       <mask id="ecs-reflMask" maskUnits="userSpaceOnUse" x="0" y="232" width="420" height="38"><rect x="0" y="232" width="420" height="38" fill="url(#ecs-reflFade)"/></mask>
     </defs>
-    <g mask="url(#ecs-reflMask)"><image href={src} transform="translate(0 464) scale(1 -1)" x="4" y="72" width="360" height="160" preserveAspectRatio="xMidYMax meet"/></g>
-    <g className="ecs-float"><image href={src} x="4" y="72" width="360" height="160" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
+    <g mask="url(#ecs-reflMask)"><image href={src} transform="translate(0 464) scale(1 -1)" x="0" y="30" width="420" height="202" preserveAspectRatio="xMidYMax meet"/></g>
+    <g className="ecs-float"><image href={src} x="0" y="30" width="420" height="202" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
   </>)}
 
-  <g transform="translate(18 0)">
+  <g transform="translate(18 0)" display={photo ? "none" : undefined}>
     <rect x="352" y="104" width="44" height="120" rx="9" fill="url(#ecs-charger)" stroke="#4ade80" strokeWidth="1.6"/>
     <rect x="359" y="112" width="30" height="32" rx="5" fill="#052e16" stroke="#166534"/>
     <path className="ecs-pulse" transform="translate(377 128) scale(0.82) translate(-377 -92)" d="M 377 78 L 368 94 L 375 94 L 372 106 L 383 90 L 376 90 Z" fill="#4ade80" filter="url(#ecs-glow)"/>
@@ -201,19 +201,21 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
     <rect x="350" y="166" width="8" height="16" rx="3" fill="#0b0f14" stroke="#4ade80" strokeWidth="1"/>
   </g>
 
-  <path id="ecs-cable" d={cable} fill="none" stroke="#0b0f14" strokeWidth="6" strokeLinecap="round"/>
-  <path d={cable} fill="none" stroke="#4ade80" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="5 6" className="ecs-flow" filter="url(#ecs-glow)"/>
+  <path id="ecs-cable" display={photo ? "none" : undefined} d={cable} fill="none" stroke="#0b0f14" strokeWidth="6" strokeLinecap="round"/>
+  <path display={photo ? "none" : undefined} d={cable} fill="none" stroke="#4ade80" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="5 6" className="ecs-flow" filter="url(#ecs-glow)"/>
 
   <defs><clipPath id="ecs-clip"><path d="M 30 213 C 27 205, 27 192, 34 186 C 60 178, 100 168, 143 159 C 160 148, 180 131, 204 129 C 236 127, 270 132, 292 143 C 306 150, 316 157, 321 162 C 330 163, 337 166, 338 176 C 339 190, 338 205, 335 213 L 322 215 L 298.7 215 A 27 27 0 1 0 251.3 215 L 108.7 215 A 27 27 0 1 0 61.3 215 L 40 215 Z"/></clipPath>
   <linearGradient id="ecs-sweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#4ade80" stopOpacity="0"/><stop offset="0.5" stopColor="#bbf7d0" stopOpacity="0.55"/><stop offset="1" stopColor="#4ade80" stopOpacity="0"/></linearGradient></defs>
   {photo
-    ? <g mask="url(#ecs-carMask)"><rect className="ecs-sweep" x="-80" y="90" width="60" height="145" fill="url(#ecs-sweep)" /></g>
+    ? <g mask="url(#ecs-carMask)"><rect className="ecs-sweep" x="-80" y="30" width="60" height="205" fill="url(#ecs-sweep)" /></g>
     : <g clipPath="url(#ecs-clip)"><rect className="ecs-sweep" x="-80" y="120" width="60" height="100" fill="url(#ecs-sweep)" /></g>}
+  {!photo && (<>
   <circle r="3.2" fill="#ffffff" filter="url(#ecs-glow)"><animateMotion dur="1.5s" repeatCount="indefinite" path={cable}/></circle>
   <circle r="2.4" fill="#86efac" filter="url(#ecs-glow)"><animateMotion dur="1.5s" begin="0.5s" repeatCount="indefinite" path={cable}/></circle>
   <circle r="2" fill="#4ade80" filter="url(#ecs-glow)"><animateMotion dur="1.5s" begin="1s" repeatCount="indefinite" path={cable}/></circle>
+  </>)}
   <g fill="#86efac"><circle className="ecs-spark s1" cx="70" cy="214" r="1.6"/><circle className="ecs-spark s2" cx="150" cy="222" r="1.3"/><circle className="ecs-spark s3" cx="230" cy="216" r="1.8"/><circle className="ecs-spark s4" cx="300" cy="224" r="1.3"/><circle className="ecs-spark s5" cx="110" cy="226" r="1.1"/><circle className="ecs-spark s6" cx="190" cy="228" r="1.5"/></g>
-  {power != null && <text x="392" y="186" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#86efac" fontFamily="inherit">{Number(power).toFixed(1)} kW</text>}
+  {!photo && power != null && <text x="392" y="186" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#86efac" fontFamily="inherit">{Number(power).toFixed(1)} kW</text>}
 
     </svg>
     </div>
