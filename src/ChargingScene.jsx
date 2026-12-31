@@ -117,10 +117,10 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   const photo = !!src && imgOk;
   useEffect(() => { setImgOk(true); }, [src]);
   // the cable plugs into the rear of whichever car picture is shown
-  const imgW = photo ? Math.min(420, 202 * aspect) : Math.min(360, 160 * aspect), imgH = imgW / aspect;
+  const imgW = photo ? Math.min(370, 202 * aspect) : Math.min(360, 160 * aspect), imgH = imgW / aspect;
   // the charge port near the rear of the car photo
-  const ex = 210 + imgW * 0.4, ey = 232 - imgH * 0.5;
-  const cable = photo ? `M 381 3 C 340 14, ${Math.round(ex + 24)} ${Math.round(ey - 50)}, ${Math.round(ex)} ${Math.round(ey)}` : "M 370 174 C 366 198, 336 196, 330 183";
+  const ex = 185 + imgW * 0.4, ey = 232 - imgH * 0.5;
+  const cable = photo ? `M 379 180 C 360 206, ${Math.round(ex + 14)} ${Math.round(ey + 34)}, ${Math.round(ex)} ${Math.round(ey)}` : "M 370 174 C 366 198, 336 196, 330 183";
   const onMove = (e) => { const r = e.currentTarget.getBoundingClientRect(); const nx = ((e.clientX - r.left) / r.width - 0.5) * 2; const ny = ((e.clientY - r.top) / r.height - 0.5) * 2; setTilt({ x: nx * 6, y: -ny * 4 }); };
   const onLeave = () => setTilt({ x: 0, y: 0 });
   useEffect(() => {
@@ -141,7 +141,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
 
   return (
     <div onPointerMove={onMove} onPointerLeave={onLeave} onPointerUp={onLeave} onPointerCancel={onLeave} style={{ touchAction: "pan-y", transform: `perspective(900px) rotateY(${tilt.x}deg) rotateX(${tilt.y}deg)`, transition: "transform .18s ease-out" }}>
-    <svg viewBox={photo ? "0 -58 420 320" : "0 70 420 200"} width={photo ? "calc(100% + 24px)" : "100%"} style={{ display: "block", overflow: "visible", margin: photo ? "0 -12px" : 0 }} role="img" aria-label="Electric sedan charging">
+    <svg viewBox={photo ? "0 24 420 244" : "0 70 420 200"} width={photo ? "calc(100% + 24px)" : "100%"} style={{ display: "block", overflow: "visible", margin: photo ? "0 -12px" : 0 }} role="img" aria-label="Electric sedan charging">
   <defs>
     <radialGradient id="ecs-bgGlow" cx="50%" cy="62%" r="58%"><stop offset="0" stopColor="#22c55e" stopOpacity="0.30"/><stop offset="0.55" stopColor="#22c55e" stopOpacity="0.08"/><stop offset="1" stopColor="#22c55e" stopOpacity="0"/></radialGradient>
     <radialGradient id="ecs-floorGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#4ade80" stopOpacity="0.55"/><stop offset="1" stopColor="#4ade80" stopOpacity="0"/></radialGradient>
@@ -186,15 +186,15 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   {photo && (<>
     <defs>
       <filter id="ecs-alphaWhite"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>
-      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="24" width="420" height="214"><image href={src} x="0" y="30" width="420" height="202" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
+      <mask id="ecs-carMask" maskUnits="userSpaceOnUse" x="0" y="24" width="420" height="214"><image href={src} x="0" y="30" width="370" height="202" preserveAspectRatio="xMidYMax meet" filter="url(#ecs-alphaWhite)"/></mask>
       <linearGradient id="ecs-reflFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity="0.35"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
       <mask id="ecs-reflMask" maskUnits="userSpaceOnUse" x="0" y="232" width="420" height="38"><rect x="0" y="232" width="420" height="38" fill="url(#ecs-reflFade)"/></mask>
     </defs>
-    <g mask="url(#ecs-reflMask)"><image href={src} transform="translate(0 464) scale(1 -1)" x="0" y="30" width="420" height="202" preserveAspectRatio="xMidYMax meet"/></g>
-    <g className="ecs-float"><image href={src} x="0" y="30" width="420" height="202" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
+    <g mask="url(#ecs-reflMask)"><image href={src} transform="translate(0 464) scale(1 -1)" x="0" y="30" width="370" height="202" preserveAspectRatio="xMidYMax meet"/></g>
+    <g className="ecs-float"><image href={src} x="0" y="30" width="370" height="202" preserveAspectRatio="xMidYMax meet" onError={() => setImgOk(false)}/></g>
   </>)}
 
-  <g transform={photo ? "translate(418 -52) scale(0.78) translate(-402 -104) translate(0 0)" : "translate(18 0)"}>
+  <g transform={photo ? "translate(420 232) scale(0.9) translate(-402 -232)" : "translate(18 0)"}>
     <rect x="352" y="104" width="44" height="120" rx="9" fill="url(#ecs-charger)" stroke={flow} strokeWidth="1.6"/>
     <rect x="359" y="112" width="30" height="32" rx="5" fill="#052e16" stroke="#166534"/>
     <path className="ecs-pulse" transform="translate(377 128) scale(0.82) translate(-377 -92)" d="M 377 78 L 368 94 L 375 94 L 372 106 L 383 90 L 376 90 Z" fill={flow} filter="url(#ecs-glow)"/>
@@ -219,7 +219,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   </>)}
   {photo && <circle className="ecs-pulse" cx={ex} cy={ey} r="6" fill={flow} stroke="#fff" strokeWidth="1.5" filter="url(#ecs-glow)"/>}
   <g fill="#86efac"><circle className="ecs-spark s1" cx="70" cy="214" r="1.6"/><circle className="ecs-spark s2" cx="150" cy="222" r="1.3"/><circle className="ecs-spark s3" cx="230" cy="216" r="1.8"/><circle className="ecs-spark s4" cx="300" cy="224" r="1.3"/><circle className="ecs-spark s5" cx="110" cy="226" r="1.1"/><circle className="ecs-spark s6" cx="190" cy="228" r="1.5"/></g>
-  {power != null && <text transform={photo ? "translate(418 -52) scale(0.78) translate(-420 -104)" : undefined} x="392" y="186" textAnchor="middle" fontSize="7.5" fontWeight="700" fill={flow} fontFamily="inherit">{Number(power).toFixed(1)} kW</text>}
+  {power != null && <text transform={photo ? "translate(420 232) scale(0.9) translate(-420 -232)" : undefined} x="392" y="186" textAnchor="middle" fontSize="7.5" fontWeight="700" fill={flow} fontFamily="inherit">{Number(power).toFixed(1)} kW</text>}
 
     </svg>
     </div>
