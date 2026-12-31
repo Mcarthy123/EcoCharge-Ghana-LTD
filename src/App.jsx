@@ -14,6 +14,7 @@ import CompatibleChargers from "./CompatibleChargers";
 import FamilySharing from "./FamilySharing";
 import FleetDashboard from "./FleetDashboard";
 import QuickConnect from "./QuickConnect";
+import ChargingScene from "./ChargingScene.jsx";
 import NearestChargers from "./NearestChargers"; import NearbyStationsList from "./NearbyStationsList.jsx"; import ChargingNowView from "./ChargingNowView.jsx";
 import RateStationCard from "./RateStationCard.jsx"; import CarBatteryFeedCard from "./CarBatteryFeedCard.jsx";
 const SUPABASE_URL  = import.meta.env.VITE_SUPABASE_URL        || "";
@@ -2981,6 +2982,7 @@ if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T}
             <div style={{ fontSize:11,color:T.muted,marginTop:2 }}>Your booking is confirmed and charger is ready.</div>
           </div>
         </div>
+        <div style={{ background:T.card,borderRadius:16,padding:14,marginBottom:14,border:`1px solid ${T.border}` }}><div style={{ fontWeight:800,color:T.text }}>Plug in, then tap Start Charging</div><ChargingScene charging={false} carImage={vehicleDetails?.image_url} /></div>
         <button onClick={()=>{ if(vehicleDetails?.battery_capacity && vehicleDetails?.estimated_range){ setShowBatteryPrompt(true); } else { startCharging(); } }} className="tap"
           style={{ width:"100%",background:`linear-gradient(135deg,${T.green},${T.greenDark})`,border:"none",borderRadius:14,padding:"16px",fontSize:16,fontWeight:800,color:"#000",cursor:"pointer",fontFamily:"inherit",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:2,marginBottom:12,boxShadow:`0 4px 24px rgba(74,222,128,0.45)` }}>
           <span><i className="fas fa-bolt" style={{marginRight:8}}/>Start Charging</span>
