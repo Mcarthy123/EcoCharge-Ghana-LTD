@@ -1815,7 +1815,7 @@ export default function AIRoutePlanner({ go: goApp, user, stations, T, getToken,
   if (mode === "nearest") {
     return (
       <NearestChargers
-        user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON}
+        T={T} user={user} getToken={getToken} SUPABASE_URL={SUPABASE_URL} SUPABASE_ANON={SUPABASE_ANON}
         onReserve={onReserve} onBack={()=>setMode("home")} onPlanTrip={()=>setMode("planner")}
       />
     );
