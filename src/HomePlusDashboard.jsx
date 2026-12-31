@@ -38,6 +38,7 @@
 // ============================================================
 import { useState, useEffect, useRef } from "react";
 import { getAdapter } from "./chargerAdapters";
+import ChargingScene from "./ChargingScene.jsx";
 
 const OCPP_URL = import.meta.env.VITE_OCPP_SERVER_URL || "";
 const OCPP_KEY = import.meta.env.VITE_OCPP_API_KEY    || "";
@@ -891,6 +892,10 @@ export default function HomePlusDashboard({ go: goApp, user, T, getToken, SUPABA
               <div style={{ fontSize:13,color:T.mutedLight }}>{vehicle ? `${vehicle.manufacturer||""} ${vehicle.model||""}`.trim() : "Add a vehicle for personalized charging"}</div>
             </div>
             <Badge label={session.status} color={statusColor}/>
+          </div>
+
+          <div style={{ marginBottom:14 }}>
+            <ChargingScene charging={session.status==="Charging"} power={session.status==="Charging" ? session.powerKw : 0} carImage={vehicle?.image_url} />
           </div>
 
           <div style={{ display:"flex",alignItems:"center",gap:20,marginBottom:18 }}>
