@@ -205,7 +205,7 @@ export default function ChargingScene({ power = null, heroImage = null, carImage
   </g>
 
   <path id="ecs-cable" d={cable} fill="none" stroke="#0b0f14" strokeWidth="6" strokeLinecap="round"/>
-  <path d={cable} fill="none" stroke={flow} strokeWidth="2.2" strokeLinecap="round" strokeDasharray="5 6" className="ecs-flow" filter="url(#ecs-glow)"/>
+  {charging && <path d={cable} fill="none" stroke={flow} strokeWidth="2.2" strokeLinecap="round" strokeDasharray="5 6" className="ecs-flow" filter="url(#ecs-glow)"/>}
 
   <defs><clipPath id="ecs-clip"><path d="M 30 213 C 27 205, 27 192, 34 186 C 60 178, 100 168, 143 159 C 160 148, 180 131, 204 129 C 236 127, 270 132, 292 143 C 306 150, 316 157, 321 162 C 330 163, 337 166, 338 176 C 339 190, 338 205, 335 213 L 322 215 L 298.7 215 A 27 27 0 1 0 251.3 215 L 108.7 215 A 27 27 0 1 0 61.3 215 L 40 215 Z"/></clipPath>
   <linearGradient id="ecs-sweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#4ade80" stopOpacity="0"/><stop offset="0.5" stopColor="#bbf7d0" stopOpacity="0.55"/><stop offset="1" stopColor="#4ade80" stopOpacity="0"/></linearGradient></defs>
