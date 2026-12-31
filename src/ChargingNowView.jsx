@@ -35,6 +35,8 @@ export default function ChargingNowView({
 
   const green = T.green || "#4ade80";
   const stopping = phase === "stopping";
+  // Test sessions wait 8 seconds first, so the "not charging" screen can be seen.
+  const flowing = !stopping && livePower > 0.5 && !(simulated && elapsed < 8);
   const cap = Number(vehicle && vehicle.battery_capacity) || null;
   const estRange = Number(vehicle && vehicle.estimated_range) || null;
   const health = vehicle ? (vehicle.battery_health_pct != null ? vehicle.battery_health_pct : vehicle.battery_health) : null;
@@ -92,9 +94,9 @@ export default function ChargingNowView({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <div>
               <div style={{ fontWeight: 800, fontSize: 22, color: T.text }}>
-                {livePower > 0.5 ? "Charging" : "Plugged in"} <i className="fas fa-bolt eco-anim" style={{ color: livePower > 0.5 ? green : "#fbbf24", fontSize: 18, animation: "ecoBolt 1.2s ease-in-out infinite" }} />
+                {flowing ? "Charging" : "Plugged in"} <i className="fas fa-bolt eco-anim" style={{ color: flowing ? green : "#fbbf24", fontSize: 18, animation: "ecoBolt 1.2s ease-in-out infinite" }} />
               </div>
-              <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{stopping ? "Finishing your session…" : (livePower > 0.5 ? "Your vehicle is charging." : "Not charging right now.")}</div>
+              <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{stopping ? "Finishing your session…" : (flowing ? "Your vehicle is charging." : "Not charging yet.")}</div>
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: 10, color: T.muted }}>Est. time remaining</div>
@@ -111,7 +113,7 @@ export default function ChargingNowView({
 
           {/* big animated scene (full width of the card) */}
           <div style={{ margin: "4px -16px 6px" }}>
-            <ChargingScene power={livePower} carImage={vehicle && vehicle.image_url} charging={!stopping && livePower > 0.5} />
+            <ChargingScene power={flowing ? livePower : 0} carImage={vehicle && vehicle.image_url} charging={flowing} />
           </div>
 
           {/* battery ring + stats */}
@@ -129,7 +131,7 @@ export default function ChargingNowView({
               </div>
             </div>
             <div style={{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <div style={stat}><div style={sLabel}>Charging speed</div><div style={sVal}>{Number(livePower || 0).toFixed(1)} kW</div></div>
+              <div style={stat}><div style={sLabel}>Charging speed</div><div style={sVal}>{Number(flowing ? livePower : 0).toFixed(1)} kW</div></div>
               <div style={stat}><div style={sLabel}>Time elapsed</div><div style={sVal}>{mmss(elapsed || 0)}</div></div>
               <div style={stat}><div style={sLabel}>Energy delivered</div><div style={sVal}>{Number(liveKwh || 0).toFixed(2)} kWh</div></div>
               <div style={stat}><div style={sLabel}>Est. cost</div><div style={sVal}>{priceKnown ? "GH₵" + Number(costSoFar || 0).toFixed(2) : "Price not listed"}</div></div>
