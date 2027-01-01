@@ -2956,11 +2956,11 @@ if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T}
         <div style={{ background:T.card,borderRadius:16,padding:"4px 16px",marginBottom:14,border:`1px solid ${T.border}` }}>
           {[
             { label:"Station",  value:b.station,     icon:"fa-map-marker-alt" },
-            { label:"Vehicle",  value:b.vehicle,      icon:"fa-car"            },
+            { label:"Vehicle", value:b.vehicle||vehicleDetails?.nickname||"—"      icon:"fa-car"            },
             ...(b.booking_mode==="now"
               ? [{ label:"Billing", value:"Metered — pay per kWh used", icon:"fa-bolt" }]
-              : [{ label:"Duration", value:`${b.duration_min} min · Est.`, icon:"fa-hourglass-half" },
-                 { label:"Estimated Cost", value:`GH₵${b.amount}`, icon:"fa-money-bill-alt" }]),
+              : [{ label:"Duration", value:b.duration_min?`${b.duration_min} min · Est.`:"—", icon:"fa-hourglass-half" },
+                 { label:"Estimated Cost", value:b.amount?`GH₵${b.amount}`:"—", icon:"fa-money-bill-alt" }]),
             { label:"Payment Method",  value:b.pay_method==="wallet"||b.pay_method==="now"?"Wallet Balance":"Pay on Arrival", icon:"fa-credit-card" },
           ].map((r,i,arr)=>(
             <div key={r.label} className="tap row" style={{ display:"flex",justifyContent:"space-between",alignItems:"center",padding:"14px 0",borderBottom:i<arr.length-1?`1px solid rgba(255,255,255,0.05)`:"none" }}>
@@ -8216,7 +8216,7 @@ function VehicleForm({ go, user, editVehicle=null, onSaved }) {
   const tryDetectVin = (v) => {
     setVin(v);
     if (v.trim().length !== 17) { setVinResult(null); return; }
-    const decoded = decodeVin(v);
+   sb(`vin_patterns?vin_prefix=eq.${v.trim().toUpperCase().slice(0,8)}&select=vehicle_registry(brand,model)`).then(rows=>{ const found=[...new Set((rows||[]).map(r=>r.vehicle_registry&&`${r.vehicle_registry.brand}|${r.vehicle_registry.model}`).filter(Boolean))]; if(found.length!==1) return; const [b,m]=found[0].split("|"); setManufacturer(b); setTimeout(()=>{ setModel(m); if(decoded.year) setYear(String(decoded.year)); setVinResult("detected"); },300); });
     const validBrands = getManufacturers(vehicleType, dbVehicles);
     if (decoded.manufacturer && validBrands.includes(decoded.manufacturer)) {
       setManufacturer(decoded.manufacturer);
