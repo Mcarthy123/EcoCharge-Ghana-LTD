@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>EcoCharge chassis number lookup</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#07120d;color:#eef7f1;font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:24px 16px}h1{font-size:1.4rem}
+label{display:block;margin-top:14px;color:#9db3a6}
+input,button{width:100%;padding:12px;margin-top:4px;border-radius:10px;border:1px solid #21382b;background:#0f1d16;color:inherit;font:inherit}
+button{margin-top:20px;background:#15803d;border:0;font-weight:700}
+pre{background:#0f1d16;border:1px solid #21382b;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Chassis number lookup</h1>
+<p>You only see a car if its owner has given you permission.</p>
+<label>API key<input id="key" type="password" autocomplete="off"></label>
+<label>Chassis number (17 characters)<input id="vin" maxlength="17" autocapitalize="characters" autocomplete="off"></label>
+<button id="go">Look up</button>
+<pre id="out" hidden></pre>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+$("go").onclick=async()=>{
+  const out=$("out");out.hidden=false;out.textContent="Looking up…";
+  try{
+    const vin=$("vin").value.trim().toUpperCase();
+    const r=await fetch("https://izlyzequwahyfdquwbia.supabase.co/functions/v1/vehicle-api/vehicle/"+encodeURIComponent(vin),{headers:{"x-api-key":$("key").value.trim()}});
+    out.textContent=JSON.stringify(await r.json(),null,2);
+  }catch(e){out.textContent="Could not connect. Please try again."}
+};
+</script>
+</body>
+</html>
