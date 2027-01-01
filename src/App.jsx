@@ -2956,7 +2956,7 @@ if (phase === 'charging' || phase === 'stopping') return (<ChargingNowView T={T}
         <div style={{ background:T.card,borderRadius:16,padding:"4px 16px",marginBottom:14,border:`1px solid ${T.border}` }}>
           {[
             { label:"Station",  value:b.station,     icon:"fa-map-marker-alt" },
-            { label:"Vehicle", value:b.vehicle||vehicleDetails?.nickname||"—"      icon:"fa-car"            },
+            { label:"Vehicle",  value:b.vehicle||vehicleDetails?.nickname||"—", icon:"fa-car" },
             ...(b.booking_mode==="now"
               ? [{ label:"Billing", value:"Metered — pay per kWh used", icon:"fa-bolt" }]
               : [{ label:"Duration", value:b.duration_min?`${b.duration_min} min · Est.`:"—", icon:"fa-hourglass-half" },
