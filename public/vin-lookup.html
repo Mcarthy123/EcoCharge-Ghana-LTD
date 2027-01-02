@@ -13,29 +13,68 @@ label{display:block;margin-top:14px;color:#9db3a6}
 input,button{width:100%;padding:12px;margin-top:4px;border-radius:10px;border:1px solid #21382b;background:#0f1d16;color:inherit;font:inherit}
 button{margin-top:20px;background:#15803d;border:0;font-weight:700}
 pre{background:#0f1d16;border:1px solid #21382b;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.card{background:#0f1d16;border:1px solid #21382b;border-radius:12px;padding:14px;margin-top:14px}
+.card h2{margin:0 0 8px;font-size:1.05rem;color:#2ee66b}.card h3{margin:0;font-size:1.3rem}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt,.m{color:#9db3a6}dd{margin:0;text-align:right}
+.tag{display:inline-block;border:1px solid #fbbf24;color:#fbbf24;border-radius:20px;padding:1px 10px;font-size:12px;margin-top:6px}
+.tag.ok{border-color:#2ee66b;color:#2ee66b}
+@media print{:root{color-scheme:light}body{background:#fff;color:#000}.card{background:#fff;break-inside:avoid}label,input,button,.intro{display:none}}
 </style>
 </head>
 <body>
 <main>
 <h1>Chassis number lookup</h1>
-<p>You only see a car if its owner has given you permission.</p>
-<label>API key<input id="key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<p class="intro">You only see a car if its owner has given you permission.</p>
+<label>API key<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
 <label>Chassis number (17 characters)<input id="vin" maxlength="17" autocapitalize="characters" autocomplete="off"></label>
 <button id="go">Look up</button>
-<pre id="out" hidden></pre>
+<div id="msg" role="status" class="card" hidden></div>
+<div id="report"></div>
+<details id="raw" hidden><summary class="m">Show raw data</summary><pre id="out"></pre></details>
 </main>
 <script>
 const $=i=>document.getElementById(i);
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const has=x=>x!=null&&x!=="";
+const words={self_reported:"Self-reported",document_checked:"Documents checked",workshop_verified:"Workshop verified",workshop_reported:"Reported by workshop",owner_reported:"Reported by owner",workshop_measured:"Measured by workshop",charger_measured:"Measured by charger",bev:"Fully electric",phev:"Plug-in hybrid",hev:"Hybrid",rwd:"Rear-wheel",fwd:"Front-wheel",awd:"All-wheel",verified:"Verified",estimated:"Estimated",unverified:"Unverified"};
+const say=x=>words[x]||x;
+const date=x=>new Date(x).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+function card(title){const c=el("section",null,"card");if(title)c.append(el("h2",title));$("report").append(c);return c}
+function rows(c,list){const d=el("dl");for(const [k,v] of list)d.append(el("dt",k),el("dd",has(v)?v:"Not listed"));c.append(d)}
+const note=t=>{$("msg").textContent=t;$("msg").hidden=!t};
+function show(d){
+  const v=d.vehicle,s=d.model_specifications;
+  const top=card("Vehicle report");
+  top.append(el("h3",[v.model_year,v.make,v.model].filter(has).join(" ")),el("div",v.variant||"","m"),el("div",v.vin,"m"),el("div",say(v.trust_level),"tag"+(v.trust_level==="self_reported"?"":" ok")));
+  if(has(d.registration_number))top.append(el("div","Registration: "+d.registration_number));
+  const bat=card("Battery health");
+  if(d.battery_readings===null)bat.append(el("p","Not shared by the owner.","m"));
+  else if(!d.battery_readings.length)bat.append(el("p","No readings on record.","m"));
+  else for(const b of d.battery_readings)rows(bat,[["Health",b.health_pct+"%"],["How measured",say(b.method)],["Date",date(b.measured_at)]]);
+  const sv=card("Service history");
+  if(d.service_history===null)sv.append(el("p","Not shared by the owner.","m"));
+  else if(!d.service_history.length)sv.append(el("p","No services on record. This does not mean none happened.","m"));
+  else for(const x of d.service_history)rows(sv,[["Date",date(x.date)],["Work",x.work],["Workshop",x.workshop],["Odometer",has(x.odometer_km)?x.odometer_km+" km":null],["Source",say(x.source)]]);
+  const m=card("Model specifications");
+  if(!s){m.append(el("p","No matching model in the registry.","m"));return}
+  const u=(x,unit)=>has(x)?x+" "+unit:null;
+  rows(m,[["Powertrain",say(s.powertrain)],["Body",s.body_type],["Seats",s.seats],["Drive",say(s.drive_type)],["Battery",u(s.battery_capacity_kwh,"kWh")],["Listed range",u(s.estimated_range_km,"km"+(s.range_standard&&s.range_standard!=="unknown"?" ("+s.range_standard+")":""))],["Motor",u(s.motor_power_kw,"kW")],["Max fast charging",u(s.max_charging_power_kw,"kW")],["Connector",s.connector_type],["Market",s.region],["Status",say(s.verification_status)],["Source",s.source_name]]);
+  $("report").append(el("p","Report made "+date(Date.now())+" by EcoCharge Ghana. It shows only what is on record and is not a guarantee of the vehicle’s condition.","m"));
+}
 $("go").onclick=async()=>{
-  const out=$("out");out.hidden=false;out.textContent="Looking up…";
+  $("report").replaceChildren();$("raw").hidden=true;
   // Picks the key out of whatever was pasted (quotes, spaces or a column name).
   const key=($("key").value.match(/ecv_(test|live)_[0-9a-f]{40}/)||[])[0];
-  if(!key){out.textContent="That is not a complete key. It starts with ecv_test_ or ecv_live_ and has 49 characters.";return}
+  if(!key){note("That is not a complete key. It starts with ecv_test_ or ecv_live_ and has 49 characters.");return}
+  note("Looking up…");
   try{
     const vin=$("vin").value.trim().toUpperCase();
     const r=await fetch("https://izlyzequwahyfdquwbia.supabase.co/functions/v1/vehicle-api/vehicle/"+encodeURIComponent(vin),{headers:{"x-api-key":key}});
-    out.textContent=JSON.stringify(await r.json(),null,2);
-  }catch(e){out.textContent="Could not connect. Please try again."}
+    const d=await r.json();
+    $("out").textContent=JSON.stringify(d,null,2);$("raw").hidden=false;
+    if(!d.found){note(d.message||{invalid_key:"That key was not accepted.",invalid_vin:"A chassis number has 17 characters.",quota_exceeded:"This plan has no lookups left."}[d.error]||"Could not look up this vehicle.");return}
+    note("");show(d);
+  }catch(e){note("Could not connect. Please try again.")}
 };
 </script>
 </body>
