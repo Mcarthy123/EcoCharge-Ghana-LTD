@@ -19,7 +19,7 @@ pre{background:#0f1d16;border:1px solid #21382b;border-radius:10px;padding:12px;
 <main>
 <h1>Chassis number lookup</h1>
 <p>You only see a car if its owner has given you permission.</p>
-<label>API key<input id="key" type="password" autocomplete="off"></label>
+<label>API key<input id="key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
 <label>Chassis number (17 characters)<input id="vin" maxlength="17" autocapitalize="characters" autocomplete="off"></label>
 <button id="go">Look up</button>
 <pre id="out" hidden></pre>
@@ -28,9 +28,12 @@ pre{background:#0f1d16;border:1px solid #21382b;border-radius:10px;padding:12px;
 const $=i=>document.getElementById(i);
 $("go").onclick=async()=>{
   const out=$("out");out.hidden=false;out.textContent="Looking up…";
+  // Picks the key out of whatever was pasted (quotes, spaces or a column name).
+  const key=($("key").value.match(/ecv_(test|live)_[0-9a-f]{40}/)||[])[0];
+  if(!key){out.textContent="That is not a complete key. It starts with ecv_test_ or ecv_live_ and has 49 characters.";return}
   try{
     const vin=$("vin").value.trim().toUpperCase();
-    const r=await fetch("https://izlyzequwahyfdquwbia.supabase.co/functions/v1/vehicle-api/vehicle/"+encodeURIComponent(vin),{headers:{"x-api-key":$("key").value.trim()}});
+    const r=await fetch("https://izlyzequwahyfdquwbia.supabase.co/functions/v1/vehicle-api/vehicle/"+encodeURIComponent(vin),{headers:{"x-api-key":key}});
     out.textContent=JSON.stringify(await r.json(),null,2);
   }catch(e){out.textContent="Could not connect. Please try again."}
 };
